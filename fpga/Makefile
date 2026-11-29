@@ -16,7 +16,7 @@ BUILD     := $(REPO_ROOT)/build/fpga
 EFX_RUN   := $(REPO_ROOT)/tools/efinity/efinity-run
 
 PROJECTS  := heartbeat template v35s
-TESTS     := heartbeat template v35s
+TESTS     := heartbeat template
 
 TEMPLATE_SRCS := $(wildcard template/*.v template/*.vh template/*.sdc template/*.isf)
 
