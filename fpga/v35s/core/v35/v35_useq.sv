@@ -83,7 +83,7 @@ module v35_useq
 #(
     parameter string UROM_DIR = "fpga/v35s/core/v35/"
 ) (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        ce_b,
@@ -296,7 +296,7 @@ module v35_useq
     wire        e_post_m = e_post && !e_pm;
     reg         pm_q = 1'b0;                // the word now is a mode post masked in this mode
     reg         fa_q = 1'b0;                // the word now carries the access wait's code
-    always_ff @(posedge clock)
+    always_ff @(posedge clk)
         if (!reset_n || ce_a) begin
             pm_q <= e_pm;
             fa_q <= fa_c;
@@ -305,7 +305,7 @@ module v35_useq
     reg         ee_q = 1'b0;                // the word now is an early-end word (RAMEN 0)
     reg         ed_q = 1'b0;                // the word now is its dispatch word
     wire        ed_nx = (ee_q && ex) || (ed_q && !ex);     // the word read now follows it (or is it still, stalled): the dispatch
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             ee_q <= 1'b0;
             ed_q <= 1'b0;
@@ -519,7 +519,7 @@ module v35_useq
     // last clock's word was a halt word of STOP's loop, from its mark word (`w_stop`, STOP's first halt word)
     // on, so `halted && sq` is WO50's `halted && hl_q` clock for clock in STOP (f4_stop: no bus cycle)
     reg        sq = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n)
             sq <= 1'b0;
         else if (ce_a)
@@ -541,7 +541,7 @@ module v35_useq
     reg [2:0]  len_b = 3'd0;
     reg [7:0]  il_b = 8'd0;
     reg        w_b = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (ce_b) begin
             ex_b <= ex;
             d1_b <= dent;
@@ -631,7 +631,7 @@ module v35_useq
         si_nx.disp = pd_nx.disp;
         si_nx.ph = ph_nx;
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             st_r <= stall_f(si_now);
             ph <= 1'b0;
@@ -782,11 +782,11 @@ module v35_useq
                                                    : (s_tk || s_jc) ? inc : s_jn ? word.tgt : ra_e;
     (* syn_keep = "true" *) wire lt_l = s_tk ? sgo : s_ds ? igo : s_ec ? ec_reg : cond_a;
     (* syn_keep = "true" *) wire [UADDR_W-1:0] raddr = lt_l ? a1 : a0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n || ce_b)
             rd <= rom[raddr[10:0]];
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n || ce_a) begin
             qe <= wnx;
             if (esc) begin
@@ -803,7 +803,7 @@ module v35_useq
             pd <= pd_nx;
         end
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             upc <= UROM_RESET;
             retr <= '0;
@@ -839,7 +839,7 @@ module v35_useq
     // is a routine's entry, not yet executed; an entry word is never the dispatch word, and an
     // entry word that is an E word executes with ex)
     reg        at_entry = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n)
             at_entry <= 1'b0;
         else if (ce_a && ex_b)
@@ -857,7 +857,7 @@ module v35_useq
     // front end's registers: the class file's DERIVED exit / flush)
     reg [6:0] chk_age = 7'd0;
     reg [4:0] chk_rs = 5'd31;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
         if (reset_n && chk_age == 7'd127)
             chk_rs <= 5'd0;
@@ -867,16 +867,16 @@ module v35_useq
     wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
     // (MX5) the address read at ce_b against tick B's, and the derived bits against the word
     reg [UADDR_W-1:0] upc_ab = '0;
-    always @(posedge clock) if (ce_b) upc_ab <= upc_a;
+    always @(posedge clk) if (ce_b) upc_ab <= upc_a;
     // (qprobe round 6, timing) the ROM's address as formed against upc_a
     reg [UADDR_W-1:0] ra_ab = '0, ra_rb = '0;
-    always @(posedge clock) if (ce_b) begin
+    always @(posedge clk) if (ce_b) begin
         ra_ab <= raddr;
         ra_rb <= !reset_n ? UROM_RESET : upc_a;
     end
     // (timing repair 1) the address against its reference, every clock; ((work order 26) the
     // high part's copy is gone) and the address inside the one part
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && (raddr !== (!reset_n ? UROM_RESET : upc_a) || raddr[UADDR_W-1:11] != '0)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
@@ -885,7 +885,7 @@ module v35_useq
     end
     // (MX5c) the registered stall outcome against the stalls of the facts as they stand, every
     // clock
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && st_r !== stall_f(si_now)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
@@ -900,7 +900,7 @@ module v35_useq
         if (pm_q && word.vk)
             pre_w.post = 1'b1;
     end
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             // (qprobe round 17) the DISPM source is withdrawn (no routine had one; uasm rejects it)
             if (ex && word.seq == SQ_DISPM) begin
@@ -951,7 +951,7 @@ module v35_useq
     end
     reg [31:0] r0 = 32'd0, r1 = 32'd0, r2 = 32'd0;     // the reference's read data (ce_b)
     reg [31:0] q0 = 32'd0, q1 = 32'd0, q2 = 32'd0;     // ... its word register (ce_a)
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n || ce_b) begin
             r0 <= rom0[raddr[10:0]];
             r1 <= rom1[raddr[10:0]];
@@ -966,7 +966,7 @@ module v35_useq
     wire [95:0] rw_ref = {r2, r1, r0};
     wire [95:0] qw_ref = {q2, q1, q0};
     reg         ramen_c = 1'b1;             // RAMEN as the word register has it (the checker's)
-    always @(posedge clock)
+    always @(posedge clk)
         if (!reset_n || ce_a)
             ramen_c <= ramen;
     v35_uword_t nx_raw, w_raw, nx_ref, w_ref;
@@ -1027,7 +1027,7 @@ module v35_useq
             ref_mode.flush = 1'b0;
     endfunction
     wire       kw_ref = nx_ref.d1 == MD_OPRW || nx_ref.d2 == MD_OPRW;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_on) begin
             // the word, whole
             if (word !== w_ref) begin

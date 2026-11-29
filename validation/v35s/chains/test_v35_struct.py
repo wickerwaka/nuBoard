@@ -8,7 +8,7 @@ Rules (comments and string literals are stripped first):
 3. no 8-bit opcode literals (`8'h..`, `8'd..`) outside the generated decode table
    v35_udecode_tbl.svh ((MX0) the assembler's; v35_pkg.sv is hand-written and has none): RTL
    compares format bits and the microinstruction's fields, never opcode bytes;
-4. every `always_ff` is clocked by `posedge clock` and its state updates are gated by `ce`
+4. every `always_ff` is clocked by `posedge clk` and its state updates are gated by `ce`
    (an `if` on `ce` in the block; (S7b) or on the two-tick enables `ce_a` / `ce_b`);
 6. (MX0) no .uasm word names an opcode (the routine headers do: the decode table's input) and
    no RTL file outside the decode table compares one; the ROM word (v35_pkg::v35_uword_t) has
@@ -130,7 +130,7 @@ class Structure(unittest.TestCase):
     def test_always_ff_clocked_by_clock_and_ce_gated(self):
         for p in sources():
             for header, body in blocks(strip(p.read_text()), "always_ff"):
-                self.assertRegex(header.strip(), r"^posedge\s+clock$", p.name)
+                self.assertRegex(header.strip(), r"^posedge\s+clk$", p.name)
                 if "<=" in body:
                     self.assertRegex(body, r"\bif\s*\(\s*[^)]*\bce(?:_a|_b)?\b", f"{p.name}: {body[:200]}")
 
@@ -140,7 +140,7 @@ EU_PORT = {"req_v", "req_cyc", "req_addr", "req_width", "req_data",             
            "req_ack", "req_done", "done_data",                                    # bus -> EU
            "req_ia",               # (F3b) the request kind's acknowledge bit (with RQ_IOR)
            "req_dk"}               # (F4c) the request is a DMA transfer's cycle (DMAAK, TC)
-BUS_INPUTS = {"clock", "reset_n", "ce_a", "ce_b", "ce_e", "ce_mid", "wtc", "data_in",   # (step C) rfm gone (unread)
+BUS_INPUTS = {"clk", "reset_n", "ce_a", "ce_b", "ce_e", "ce_mid", "wtc", "data_in",   # (step C) rfm gone (unread)
               "fetch_req", "fetch_addr",                          # the queue's fetch port
               "idb", "ramen",                                     # (F1) the on-chip decision (SFR registers)
               "sfr_rd", "oc_rd",                                  # (step B) the on-chip cycle's read data (SFR page, register RAM)
@@ -156,7 +156,7 @@ BUS_INPUTS = {"clock", "reset_n", "ce_a", "ce_b", "ce_e", "ce_mid", "wtc", "data
 # values); (step D) the legacy room inputs and outputs (rel, stg, abort_go, q_low, q_word,
 # fetch_raise) gone, the head byte's offset (hip) and the reset's first offset (reset_ip) in
 QUEUE_PORTS = {
-    "input": {"clock", "reset_n", "ce_a", "ce_b",
+    "input": {"clk", "reset_n", "ce_a", "ce_b",
               "fetch_go", "dlv_v", "dlv_data",                    # the fetch port's reply
               "pop_n",                                            # the pop (0 to 2 bytes)
               "flush", "flush_addr", "reset_ip", "susp", "ps_base",   # the control
@@ -341,9 +341,9 @@ class Lint(unittest.TestCase):
         self.assertEqual(comb_self_reads("begin n = n + 1; end"), {"n"})
 
     def test_blocks(self):
-        t = strip("always_ff @(posedge clock) begin if (ce) begin q <= d; end end // settle")
+        t = strip("always_ff @(posedge clk) begin if (ce) begin q <= d; end end // settle")
         (h, b), = blocks(t, "always_ff")
-        self.assertEqual(h, "posedge clock")
+        self.assertEqual(h, "posedge clk")
         self.assertIn("q <= d", b)
         self.assertNotIn("settle", t)
 

@@ -64,7 +64,7 @@
 module v35_queue
     import v35_front_pkg::*;
 (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        ce_b,
@@ -269,7 +269,7 @@ module v35_queue
     reg  [2:0]  rd_r = 3'd0;
     reg         flush_r = 1'b0, go_r = 1'b0;
     reg  [15:0] faddr_r = 16'd0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (ce_b) begin
             rd_r <= rd;
             flush_r <= flush;
@@ -323,7 +323,7 @@ module v35_queue
     assign lv_nx.a = discard_nx ? lvc_f(ob_nx, 1'b0) : lvc_f(ob_nx + ar_nx, 1'b1);
     assign discard_nx = go_r ? flush_r : (flush_r && inflight && !dlv_v) ? 1'b1 : dlv_v ? 1'b0
                       : discard;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             cnt <= 3'd0;
             ob <= 5'sd0;
@@ -381,7 +381,7 @@ module v35_queue
     reg [7:0]  tt0 [0:255];
     reg [7:0]  tt1 [0:255];
     reg [7:0]  tq0, tq1;                // the read ports' registers (the block RAM's own)
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (tt_we) begin
             tt0[tt_a] <= tt_d;
             tt1[tt_a] <= tt_d;
@@ -391,7 +391,7 @@ module v35_queue
     wire [7:0] tn0 = stored_nx != 3'd0 ? seqb({1'b0, reads}) : dn0;
     wire [7:0] tn1 = stored_nx > 3'd1 ? seqb(4'd1 + {1'b0, reads})
                    : stored_nx == 3'd1 ? dn0 : dlv_nx[15:8];
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (ce_a) begin
             tq0 <= tt0[tn0];
             tq1 <= tt1[tn1];
@@ -404,7 +404,7 @@ module v35_queue
     reg diag = 1'b0;
     reg ovf = 1'b0;
     initial diag = $test$plusargs("v35_diag");
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (reset_n && ce_a && !ovf && cnt_e > 4'(QN)) begin   // (qprobe) more than seven held
             ovf <= 1'b1;
             if (diag)
@@ -416,7 +416,7 @@ module v35_queue
     string qfn;
     integer qt = 0;
     initial if ($value$plusargs("v35_qdbg=%s", qfn)) qfd = $fopen(qfn, "w");
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (qfd != 0 && reset_n && ce_a) begin
             $fdisplay(qfd, "q %0d cnt %0d inf %0d dlv %0d rd %0d occ %0d req %0d susp %0d go %0d rls %0d",
                       qt, cnt, inflight, dlv_v, rd_r, $signed(occ), fetch_req, susp, go_r, rls);
@@ -434,7 +434,7 @@ module v35_queue
     // front end's registers: the class file's DERIVED exit / flush)
     reg [6:0] chk_age = 7'd0;
     reg [4:0] chk_rs = 5'd31;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
         if (reset_n && chk_age == 7'd127)
             chk_rs <= 5'd0;
@@ -442,7 +442,7 @@ module v35_queue
             chk_rs <= chk_rs + 5'd1;
     end
     wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             if (rd_r !== rd || flush_r !== flush || go_r !== fetch_go || faddr_r !== flush_addr || rls_r !== rls
                 // (MX5) the request line against the direct arithmetic
@@ -458,7 +458,7 @@ module v35_queue
     // (timing repair 1) the registered bounds against the direct arithmetic, every clock
     integer tqk_n = 0;
     wire signed [4:0] occ_x = occ;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n
             && (fetch_req !== (pv && occ_x <= 5'sd4 && !susp)
                 || lv_q.r5 !== ((pv || pvf) && occ_x <= 5'sd5 && dlv_v && !discard && !susp)
@@ -476,7 +476,7 @@ module v35_queue
     // (work order 29) +v35_chk: every clock at ce_b (tick A's end, where the loader registers
     // its reading), each valid head byte's table reading against the memory
     integer ttc_n = 0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_b
             && ((avail != 3'd0 && tq0 !== tt0[vb0]) || (avail > 3'd1 && tq1 !== tt1[vb1])
                 || tt0[vb0] !== tt1[vb0] || tt0[vb1] !== tt1[vb1])) begin

@@ -40,7 +40,7 @@
 //             00h, the high lane the low lane's byte (a word read of an 8-bit SFR is two byte
 //             reads on silicon: P1 by word reads 8F8Fh)
 module v35_sfr (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        wr,              // an SFR store's cycle ends ...
     input  wire        wr_pend,         // (work order 37) a store captured, landing at the coming ce_a
@@ -56,7 +56,13 @@ module v35_sfr (
     output reg  [15:0] rd_data,
     input  wire        rd_go,           // (F4b) an SFR read cycle of rd_off (a ce_a strobe)
     input  wire [1:0]  psw_f,           // the EU's PSW {F1 (bit 5), F0 (bit 3)}
-    input  wire [15:0] input_levels,
+    // the input pins' levels (v35_top's ports): INT, DMARQ0/1, RxD0/1, /CTS0/1, READY, HLDRQ
+    input  wire        int_req,
+    input  wire [1:0]  dmarq,
+    input  wire [1:0]  rxd,
+    input  wire [1:0]  cts_n,
+    input  wire        ready,
+    input  wire        hldrq,
     output wire        flag_we,         // a FLAG store at this write: PSW bits 5 and 3 <- flag_d
     output wire [1:0]  flag_d,
     output reg         poll_p14,        // (F2b) the P14 pin as POLL reads it: the INT level while
@@ -75,12 +81,28 @@ module v35_sfr (
     input  wire [14:0] ic_if,
     input  wire [7:0]  ispr,
     // (F4) the peripherals: the CPU clock (the timers', the time base's), the port pins the board
-    // drives ({P2, P1, P0}), /INTAK (P13's level while PMC1 bit 3 selects it), the output pin
-    // vector (the harness's order), the IF bits the peripherals raise (v35_intc's order)
+    // drives (P0-P2), /INTAK (P13's level while PMC1 bit 3 selects it), the output pins (v35_top's
+    // ports: each port's levels and enables, the output functions by name, from the `pins`
+    // register below), the IF bits the peripherals raise (v35_intc's order)
     input  wire        ce_a,
-    input  wire [23:0] pins_in,
+    input  wire [7:0]  p0_in,
+    input  wire [7:0]  p1_in,
+    input  wire [7:0]  p2_in,
     input  wire        intak_n,
-    output reg  [31:0] pins,
+    output wire [7:0]  p0_out,
+    output reg  [7:0]  p0_oe,
+    output wire [7:0]  p1_out,
+    output reg  [7:0]  p1_oe,
+    output wire [7:0]  p2_out,
+    output reg  [7:0]  p2_oe,
+    output wire        tout,
+    output wire        sck0_n,
+    output wire [1:0]  dmaak_n,
+    output wire [1:0]  tc_n,
+    output wire        hldak_n,
+    output wire [1:0]  txd,
+    output wire        rsck0,
+    output reg         rsck0_oe,
     output wire [14:0] pf_set,
     output wire [14:0] pf_pre,          // (WO50, P8) the timers' count-outs as they are made (pf_set's TMIC bits a clock ahead)
     // (F4c) DMA (v35_dma, below): the take and the routine's TC update (v35_intc / the EU), the
@@ -128,7 +150,7 @@ module v35_sfr (
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     localparam logic [7:0] PRC_RESET = 8'h4E;
     localparam logic [15:0] WTC_RESET = 16'hFFFF;
     localparam logic [7:0] RFM_RESET = 8'hFC;
@@ -264,7 +286,7 @@ module v35_sfr (
     // decode at every store)
     reg         ip_b = 1'b0, tp_b = 1'b0, ww_b = 1'b0;
     reg  [7:0]  wo_b = 8'h00;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (ce_rd) begin
             ip_b <= in_page;
             tp_b <= top;
@@ -275,7 +297,7 @@ module v35_sfr (
 `ifndef SYNTHESIS
     /* verilator lint_off BLKSEQ */
     integer trw_n = 0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if ($test$plusargs("v35_chk") && reset_n && wr
             && (ip_b !== in_page || tp_b !== top || wo_b !== w_off || ww_b !== w_word)) begin
             trw_n = trw_n + 1;
@@ -316,7 +338,7 @@ module v35_sfr (
     (* syn_keep = "true" *) wire [7:0] ss_dh = ss_sw ? ss_d[15:8] : w_lo;
     // (WO55) the shift path's first segment: {PRC's written bits, RFM, WTC, IDB, SBF}
     wire [37:0] ss_c0 = {prc[6], prc[3:0], rfm, wtc, idb, sbf};
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             for (i = 0; i < 256; i = i + 1)
                 st[i] <= rst(8'(i));
@@ -366,6 +388,7 @@ module v35_sfr (
     end
     // (WO55) the byte store's word read: the one-hot select (stage 2), the word (stage 3)
     // (116h / 117h: the pins' keeper bits, below)
+    reg  [31:0] pins = 32'h0300_0000;   // the output pins (the harness's pin-vector order), below
     reg  [SS_NST/2+1:0] ss_ws = '0;
     logic [15:0] ss_wq;
     always_comb begin
@@ -380,7 +403,7 @@ module v35_sfr (
             ss_wq = ss_wq | (pins[31:16] & 16'h0476);
     end
     initial ss_q = 16'd0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         for (int k = 0; k < SS_NST / 2 + 2; k++)
             ss_ws[k] <= ss_a == 10'(10'h100 + k);
         ss_q <= ss_wq;
@@ -415,36 +438,36 @@ module v35_sfr (
     wire        p_we = wr && ip_b && !tp_b;
     wire [15:0] tm0, md0, tm1, md1;
     wire [7:0]  tmc0, tmc1;
-    wire        tout;
+    wire        tout_t;             // the timer's TOUT (the port `tout`: as P15 shows it)
     wire [2:0]  tf;
     wire        tbf;
-    v35_timer timer (.clock, .reset_n, .ce_a, .we(p_we), .w_off(wo_b), .w_word(ww_b), .w_lo(data[7:0]),
-                     .w_hi(data[15:8]), .tm0, .md0, .tm1, .md1, .tmc0, .tmc1, .tout, .tf, .tfp,
+    v35_timer timer (.clk, .reset_n, .ce_a, .we(p_we), .w_off(wo_b), .w_word(ww_b), .w_lo(data[7:0]),
+                     .w_hi(data[15:8]), .tm0, .md0, .tm1, .md1, .tmc0, .tmc1, .tout(tout_t), .tf, .tfp,
                      .ss_shn, .ss_ci(h1), .ss_co(ss_c_tm));
-    v35_tbc tbc (.clock, .reset_n, .ce_a, .tb(prc[3:2]), .tbf, .ss_shn, .ss_ci(ss_c_tm), .ss_co(ss_c_tb));
+    v35_tbc tbc (.clk, .reset_n, .ce_a, .tb(prc[3:2]), .tbf, .ss_shn, .ss_ci(ss_c_tm), .ss_co(ss_c_tb));
     // (F4b) the serial channels (channel 0 with the I/O interface mode): SCM / SCC / BRG in the
-    // storage; the stores of SCM and TxB, RxB's reads; RxD0/1, /CTS0/1 the input levels 9-12
+    // storage; the stores of SCM and TxB, RxB's reads; RxD0/1, /CTS0/1 the input pins
     wire [7:0] rxb0, rxb1, sce0, sce1;
-    wire       txd0, txd1, sck0, rsck0, rsck_oe0, rsck1, rsck_oe1, sck1;
+    wire       txd0, txd1, sck0, rsck_0, rsck_oe0, rsck1, rsck_oe1, sck1;
     wire       sr0, st0, se0, sr1, st1, se1;
     // (WO55) the save state's shift path through the peripherals: timer, time base, serial 0 and 1,
     // DMA (each segment's tail)
     wire        ss_c_tm, ss_c_tb, ss_c_s0, ss_c_s1;
     v35_serial #(.IO_MODE(1'b1)) ser0 (
-        .clock, .reset_n, .ce_a, .s_scm(p_we && wo_b == 8'h68), .v_scm(w_lo),
+        .clk, .reset_n, .ce_a, .s_scm(p_we && wo_b == 8'h68), .v_scm(w_lo),
         .s_txb(p_we && wo_b == 8'h62), .v_txb(w_lo),
         .s_bg(p_we && (wo_b == 8'h69 || wo_b == 8'h6A)),
         .scm(st[8'h68]), .scc(st[8'h69]),
-        .brg(st[8'h6A]), .rd_rxb(rd_go && rd_off[7:1] == 7'h30), .rxd_in(input_levels[9]),
-        .cts_in(input_levels[11]), .rxb(rxb0), .sce(sce0), .txd(txd0), .sck(sck0), .rsck(rsck0),
+        .brg(st[8'h6A]), .rd_rxb(rd_go && rd_off[7:1] == 7'h30), .rxd_in(rxd[0]),
+        .cts_in(cts_n[0]), .rxb(rxb0), .sce(sce0), .txd(txd0), .sck(sck0), .rsck(rsck_0),
         .rsck_oe(rsck_oe0), .sr(sr0), .st(st0), .se(se0), .ss_shn, .ss_ci(ss_c_tb), .ss_co(ss_c_s0));
     v35_serial #(.IO_MODE(1'b0)) ser1 (
-        .clock, .reset_n, .ce_a, .s_scm(p_we && wo_b == 8'h78), .v_scm(w_lo),
+        .clk, .reset_n, .ce_a, .s_scm(p_we && wo_b == 8'h78), .v_scm(w_lo),
         .s_txb(p_we && wo_b == 8'h72), .v_txb(w_lo),
         .s_bg(p_we && (wo_b == 8'h79 || wo_b == 8'h7A)),
         .scm(st[8'h78]), .scc(st[8'h79]),
-        .brg(st[8'h7A]), .rd_rxb(rd_go && rd_off[7:1] == 7'h38), .rxd_in(input_levels[10]),
-        .cts_in(input_levels[12]), .rxb(rxb1), .sce(sce1), .txd(txd1), .sck(sck1), .rsck(rsck1),
+        .brg(st[8'h7A]), .rd_rxb(rd_go && rd_off[7:1] == 7'h38), .rxd_in(rxd[1]),
+        .cts_in(cts_n[1]), .rxb(rxb1), .sce(sce1), .txd(txd1), .sck(sck1), .rsck(rsck1),
         .rsck_oe(rsck_oe1), .sr(sr1), .st(st1), .se(se1), .ss_shn, .ss_ci(ss_c_s0), .ss_co(ss_c_s1));
     // (F4c) DMA: DMAM's mode, W and EDMA live in v35_dma (read back from it); DMAC in the storage
     wire [7:0] dmam0, dmam1;
@@ -456,15 +479,15 @@ module v35_sfr (
     // `rs` (the CPU resuming, which set it before) sets the IF from the TC update's pending
     // flag; this start is the earlier of the two (the TC update is the routine's first act)
     reg        dl_q = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n)
             dl_q <= 1'b0;
         else if (ce_a)
             dl_q <= dk && dm_last;
     end
     wire       dl_go = dk && dm_last && !dl_q;
-    v35_dma dma (.clock, .reset_n, .ce_a, .we(p_we), .w_off(wo_b), .w_lo,
-                 .dmac0(st[8'hA0]), .dmac1(st[8'hA2]), .dmarq(input_levels[7:6]),
+    v35_dma dma (.clk, .reset_n, .ce_a, .we(p_we), .w_off(wo_b), .w_lo,
+                 .dmac0(st[8'hA0]), .dmac1(st[8'hA2]), .dmarq,
                  .take(dm_take), .tend(dm_tend), .tlast(dm_tlast), .rs(dm_rs || dl_go), .smp(dm_smp), .dmam0, .dmam1,
                  .dm_v, .dm_go, .tk_ch(dm_ch), .tk_in(dm_in), .tk_out(dm_out), .tk_w(dm_w),
                  .tk_ps(dm_ps), .tk_pd(dm_pd), .dic, .ss_shn, .ss_ci(ss_c_s1), .ss_co);
@@ -479,10 +502,12 @@ module v35_sfr (
     // the ports (f4_port): a bit in input mode (PM 1) reads its pin, in output mode its latch;
     // P10-P13 are inputs (PM1 bits 3:0 fixed 1), P13 the /INTAK output's level while PMC1 bit 3
     // selects it. The pins the board drives are registered here (two flops, the levels being
-    // asynchronous to the core)
-    reg [23:0] pin_s = 24'd0, pin_r = 24'd0;
-    always_ff @(posedge clock) begin
-        pin_s <= pins_in;
+    // asynchronous to the core): the ports and, beside them through the same two stages, READY
+    // and HLDRQ (pin_r[24] / [25]: the bus unit's READY level and bus hold's request read these,
+    // the port reads of P17 / P27 their port bits)
+    reg [25:0] pin_s = 26'd0, pin_r = 26'd0;
+    always_ff @(posedge clk) begin
+        pin_s <= {hldrq, ready, p2_in, p1_in, p0_in};
         pin_r <= pin_s;
     end
     wire [7:0] p0l = st[8'h00], p1l = st[8'h08], p2l = st[8'h10];
@@ -532,7 +557,7 @@ module v35_sfr (
     localparam logic [3:0] CK_STOP = 4'd10;
     reg  [3:0] ck_sc = 4'd0;
     reg        ck_off = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             ck_sc <= 4'd0;
             ck_off <= 1'b0;
@@ -551,7 +576,7 @@ module v35_sfr (
         end
     end
     wire       ck_d = ck_off || ce_rd || (ck && !ce_a);
-    always @(posedge clock)
+    always @(posedge clk)
         ck <= ss_sh ? ss_c0[37] : ck_d;     // ((WO55) the save state's shift path)
     // (work order 36) the port pins take an SFR store at the CPU clock's edge. Silicon
     // (build/overseer/wo34s/RESULTS.md section 1; clk_en8 / clk_en2, both sessions, fX/8 and
@@ -576,15 +601,15 @@ module v35_sfr (
     reg  [7:0] op0l, opm0, opmc0, op1l, opm1, opmc1, op2l, opm2, opmc2;
     // (trial T2) TOUT's pin copy at the CPU clock's edge, as every other port bit's
     reg        otout = 1'b1;
-    always_ff @(posedge clock)
-        if (ce_rd) otout <= tout;
+    always_ff @(posedge clk)
+        if (ce_rd) otout <= tout_t;
         else if (ss_sh) otout <= ck;        // (WO55)
     initial begin
         op0l = rst(8'h00); opm0 = rst(8'h01); opmc0 = rst(8'h02);
         op1l = rst(8'h08); opm1 = rst(8'h09); opmc1 = rst(8'h0A);
         op2l = rst(8'h10); opm2 = rst(8'h11); opmc2 = rst(8'h12);
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             op0l <= rst(8'h00); opm0 <= rst(8'h01); opmc0 <= rst(8'h02);
             op1l <= rst(8'h08); opm1 <= rst(8'h09); opmc1 <= rst(8'h0A);
@@ -621,20 +646,19 @@ module v35_sfr (
                       !(dk_io && !dm_ch), 1'b0};
     wire [7:0] p2v = (opmc2 & p2f) | (~opmc2 & ~opm2 & op2l);
     wire [7:0] p2d = opmc2 | ~opm2;
-    wire [31:0] pv = {5'd0, rsck0, txd1, txd0, 1'b0, p2v[6:4], 1'b0,
+    wire [31:0] pv = {5'd0, rsck_0, txd1, txd0, 1'b0, p2v[6:4], 1'b0,
                       p2v[2:1], 1'b0, ~opm1f[7] & op1l[7], opmc1[6] ? sck0 : op1l[6],
                       opmc1[5] ? otout : op1l[5], ~opm1f[4] & op1l[4], intak_n, 3'd0,
                       opmc0[7] ? ck_d : ~opm0[7] & op0l[7], ~opm0[6:0] & op0l[6:0]};
     wire [31:0] pd = {5'h1F, rsck_oe0, 2'b11, 1'b1, p2d[6:4], 1'b1, p2d[2:1], 1'b1, ~opm1f[7],
                       opmc1[6] || !opm1f[6], opmc1[5] || !opm1f[5], ~opm1f[4], opmc1[3], 3'b111,
                       opmc0[7] || !opm0[7], ~opm0[6:0]};
-    initial pins = 32'h0300_0000;
     // (WO55) the save state: the pins hold while the shift path moves (its registers TxD, SCK, RSCK,
     // the TOUT copy, CLKOUT, /HLDAK reach the pins only through this register: no pin moves while
     // parking or resuming); the bits a store can leave undriven (the keepers') are state words
     // 116h / 117h of the byte store's range (written while parked; the bits always driven follow
     // their sources again on the clock after, the others are constant)
-    always @(posedge clock)
+    always @(posedge clk)
         if (ss_sh)
             pins <= pins;
         else if (ss_sw && ss_a[4:0] == 5'd22)
@@ -644,6 +668,39 @@ module v35_sfr (
             pins[31:16] <= (pins[31:16] & ~16'h0476) | (ss_d & 16'h0476);
         else
             pins <= (pd & pv) | (~pd & pins);
+    // v35_top's output pins, read off `pins`: the ports' levels (a bit not driven keeps its last
+    // level), TxD0/1, the /CTS0 pin's RSCK0. Each bit's enable and the output functions' PMC
+    // selects are registered beside `pins` from the terms `pd` is made of, on the clocks `pins`
+    // loads from them (held while it holds or takes a save-state write), so an enable and a named
+    // function move on the clock their pin does. The enables are `pd`'s keeper bits (16'hF8FF,
+    // 16'h0476 above: the bits a store can leave undriven); the bits `pd` drives constantly are
+    // pins the CPU never drives (P10-P12, P20, P23, P27: enable 0, level 0), but for TxD0/1
+    // (always driven)
+    reg  [6:0] pfs = 7'd0;      // the selects: PMC1 bits 5, 6 (TOUT, /SCK0), PMC2 bits 1, 2, 4, 5, 6
+    initial begin
+        p0_oe = 8'd0;
+        p1_oe = 8'd0;
+        p2_oe = 8'd0;
+        rsck0_oe = 1'b0;
+    end
+    always @(posedge clk)
+        if (!ss_sh && !(ss_sw && (ss_a[4:0] == 5'd22 || ss_a[4:0] == 5'd23))) begin
+            p0_oe <= pd[7:0];
+            p1_oe <= pd[15:8] & 8'hF8;
+            p2_oe <= pd[23:16] & 8'h76;
+            rsck0_oe <= pd[26];
+            pfs <= {opmc2[6:4], opmc2[2:1], opmc1[6:5]};
+        end
+    assign p0_out = pins[7:0];
+    assign p1_out = pins[15:8];
+    assign p2_out = pins[23:16];
+    assign txd = pins[25:24];
+    assign rsck0 = pins[26];
+    assign tout = pfs[0] ? pins[13] : 1'b1;
+    assign sck0_n = pfs[1] ? pins[14] : 1'b1;
+    assign dmaak_n = {pfs[4] ? pins[20] : 1'b1, pfs[2] ? pins[17] : 1'b1};
+    assign tc_n = {pfs[5] ? pins[21] : 1'b1, pfs[3] ? pins[18] : 1'b1};
+    assign hldak_n = pfs[6] ? pins[22] : 1'b1;
     // (F4d) bus hold's request: HLDRQ (P27) while PMC2 bit 7 selects it (f4_hold h_port: with
     // PMC2 0 HLDRQ is ignored); READY (P17) and PMC1 bit 7 (f4_rdy rd_off: with bit 7 0 no
     // extension)
@@ -651,18 +708,18 @@ module v35_sfr (
     // the level's on silicon against a direct sample)
     reg  h1 = 1'b0;
     initial hrq = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             h1 <= 1'b0;
             hrq <= 1'b0;
         end else if (ce_a) begin
-            h1 <= pin_r[23] && pmc2[7];
+            h1 <= pin_r[25] && pmc2[7];
             hrq <= h1;
         end else if (ss_sh)
             {h1, hrq} <= {hrq, otout};         // (WO55)
     end
     assign rdy_en = pmc1[7];
-    assign rdy_lv = pin_r[15];
+    assign rdy_lv = pin_r[24];
 
     // ---- the read ---------------------------------------------------------------------------
     function automatic logic [7:0] rbyte(input logic [7:0] o);
@@ -715,20 +772,19 @@ module v35_sfr (
     wire [7:0] r_hi = (kind(r_hi_off) == K_RES || (kind(r_hi_off) == K_W16 && !rd_word)) ? r_lo
                     : rbyte(r_hi_off);
     initial rd_data = 16'h0000;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (ce_rd)
             rd_data <= {r_hi, r_lo};
     end
 
 
     initial poll_p14 = 1'b0;
-    always_ff @(posedge clock)
-        poll_p14 <= input_levels[5] && st[8'h09][4];
+    always_ff @(posedge clk)
+        poll_p14 <= int_req && st[8'h09][4];
     initial int_on = 1'b0;
-    always_ff @(posedge clock)
-        int_on <= input_levels[5] && st[8'h0A][4];
-    wire unused = &{1'b0, input_levels[15:13], input_levels[8], input_levels[4:0], rsck1,
-                    rsck_oe1, sck1};
+    always_ff @(posedge clk)
+        int_on <= int_req && st[8'h0A][4];
+    wire unused = &{1'b0, rsck1, rsck_oe1, sck1};
 endmodule
 
 // ============================================================================================
@@ -767,11 +823,12 @@ endmodule
 // sequencer's take points, as they were in v35_top.
 /* verilator lint_off DECLFILENAME */
 module v35_intc (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        ce_b,
-    input  wire [15:0] input_levels,    // NMI 1, INTP0-2 2-4
+    input  wire        nmi,             // the NMI pin's level
+    input  wire [2:0]  intp_n,          // the /INTP0-2 pins' levels
     input  wire [7:0]  intm,
     input  wire [8*15-1:0] ic_b,
     input  wire        wr,              // the SFR store's write enable (with ic_we)
@@ -845,7 +902,7 @@ module v35_intc (
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     reg         ms_v;                   // a macro-service request is pending
     reg  [2:0]  mc_ch;                  // the macro service's channel (the take's)
     // (WO35) the request flip-flop `ir_h` (R) for the maskable sources, INT and the scan's slots,
@@ -908,7 +965,7 @@ module v35_intc (
 
     // ---- the edges (sampled at the CPU clock) and the request registers --------------------
     reg  [3:0] lv = 4'hF;               // NMI, INTP0-2 as last sampled
-    wire [3:0] lvn = input_levels[4:1];
+    wire [3:0] lvn = {intp_n, nmi};
     wire [3:0] es = {intm[6], intm[4], intm[2], intm[0]};
     // (qprobe round 14, spec 10 I1) INTP0-2 are sampled every second clock, NMI every clock.
     // (WO32) The divided clock is the level scan's: its counter's low bit (`sc[0]`, below; the
@@ -937,10 +994,10 @@ module v35_intc (
     // later after the sample: the flag lands where it did, the way from the pin to the flag half a clock
     // shorter (DESIGN-INT2 section 4). NMI's sampler is untouched
     reg  [2:0] lvh = 3'b111;
-    always_ff @(posedge clock) if (ce_b) lvh <= lvn[3:1];
+    always_ff @(posedge clk) if (ce_b) lvh <= lvn[3:1];
     wire [3:0] edge_c = {((es[3:1] & lvh & ~lv[3:1]) | (~es[3:1] & ~lvh & lv[3:1]))
                          & {3{!stz && !dv}}, nmi_e};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n)
             nmi_h <= lvn[0];
         else if (ce_b)
@@ -999,7 +1056,7 @@ module v35_intc (
     // (the arms and the look)
     wire [15:0] ss_ca = {nd, idl[0], idl[1], idl[2]};
     wire [2:0] ip_set = {idl[2] == 4'd1, idl[1] == 4'd1, idl[0] == 4'd1};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             nd <= 4'd0;
             for (int k = 0; k < 3; k++) idl[k] <= 4'd0;
@@ -1021,7 +1078,7 @@ module v35_intc (
     // one clock after the word (passage.py f5_pi_*, passage8 RESULTS rule 2: X = R - 12 with FINT's
     // first word on R - 11 in silicon's pi frames)
     reg         fint_q = 1'b0;
-    always_ff @(posedge clock)
+    always_ff @(posedge clk)
         if (!reset_n)
             fint_q <= 1'b0;
         else if (ce_a)
@@ -1044,7 +1101,7 @@ module v35_intc (
     // `fint_q`): silicon's flag clear is 10 to 12 clocks behind the cores' old acknowledge, the
     // restart 9 (passage11 section 4: f5_po_* lost up to -6.5, kept from -5.5)
     reg         ak_q = 1'b0;
-    always_ff @(posedge clock)
+    always_ff @(posedge clk)
         if (!reset_n)
             ak_q <= 1'b0;
         else if (ce_a)
@@ -1059,7 +1116,7 @@ module v35_intc (
     endfunction
     wire [56:0] ss_cb = {lv, ic_if, ispr, nmi_p, tk_k, tk_i, tk_l, tk_vec, tk_int, tk_bs, tk_lv,
                          tk_ms, mc_ch, ms_mode, ms_dir, ak_1};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             lv <= lvn;
             ic_if <= 15'd0;
@@ -1193,7 +1250,7 @@ module v35_intc (
         nmi_v = 1'b0;
         i_wake = 1'b0;
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             for (j = 0; j < 6; j++) k1[j] <= '0;
             for (j = 0; j < 2; j++) k3[j] <= '0;
@@ -1278,7 +1335,7 @@ module v35_intc (
     wire       rs_ak = ak_l && (tk_k[1] || tk_k[2]);
     wire       rs_sc = ic_st || rs_ie || rs_ak;
     wire [5:0]  ss_cc = {ie_q, ie_dq, rs_k, rs_e, eu_q, int_q};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             ie_dq <= 1'b0;
             rs_k <= 1'b0;
@@ -1354,7 +1411,7 @@ module v35_intc (
     assign lq_n = (lv_bit(g_lvl[0], g_any[0]) | lv_bit(g_lvl[1], g_any[1]) | lv_bit(g_lvl[2], g_any[2])
                    | lv_bit(g_lvl[3], g_any[3]) | lv_bit(g_lvl[4], g_any[4]) | lv_bit(g_lvl[5], g_any[5]))
                   & isp_ok;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             lq <= 8'd0;
             sel_v <= 1'b0;
@@ -1402,7 +1459,7 @@ module v35_intc (
     assign ACK_N = sl_set ? ACK : 4'd0;
     wire [32:0] ss_cd = {ir_h, ir_int, rq_c, hw_c, hb, nmi_v, i_wake, sc, sl, dv, ir_vec, ir_i,
                          ir_l, ir_bs};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             for (j = 0; j < 3; j++) k2[j] <= '0;
             ir_h <= 1'b0;
@@ -1575,7 +1632,7 @@ module v35_intc (
     // (a park out of HALT restarts at the HALT, whose dispatch must then be no boundary)
     reg  pk1 = 1'b0;
     initial pk = 1'b0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n || frz)
             pk <= 1'b0;
         else if (ce_a)
@@ -1635,7 +1692,7 @@ module v35_intc (
         ms_hlt = 1'b0;
     end
     wire [9:0]  ss_ce = {brk_arm, mi_arm, nb_r, ne, ie_e, mf, mf_e, ms_hlt, tk_dm, rs_hlt};
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             brk_arm <= 1'b0;
             mi_arm <= 1'b0;
@@ -1713,7 +1770,7 @@ module v35_intc (
     // in HALT; the time base in STOP is not measured)
     reg  [18:0] st_c = 19'd0;
     reg         st_rel = 1'b0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             stp <= 1'b0;
             st_c <= 19'd0;
@@ -1737,7 +1794,7 @@ module v35_intc (
     // NMI's edge caught (the sampler's, as the release's count reads it) or one already in its
     // delay or pending
     initial st_nm = 1'b0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n)
             st_nm <= 1'b0;
         else if (ce_a)
@@ -1751,7 +1808,7 @@ module v35_intc (
     reg [31:0] idbg_t = 32'd0;
     reg        idbg_run = 1'b0;
     initial if ($value$plusargs("v35_idbg=%s", idbg_fn)) idbg_fd = $fopen(idbg_fn, "w");
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             idbg_t <= 32'd0;
             idbg_run <= 1'b0;
@@ -1808,7 +1865,7 @@ endmodule
 //   clocks to the one-shot's count-out at /12 by the grid point the start lands on)
 /* verilator lint_off DECLFILENAME */
 module v35_timer (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        we,              // an SFR store at this ce_a (v35_sfr's decode) ...
@@ -1834,7 +1891,7 @@ module v35_timer (
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     localparam logic [7:0] O_TM0 = 8'h80, O_MD0 = 8'h82, O_TM1 = 8'h88, O_MD1 = 8'h8A,
                            O_TMC0 = 8'h90, O_TMC1 = 8'h91;
     wire os = tmc0[0];                  // one-shot (MOD0)
@@ -1881,7 +1938,7 @@ module v35_timer (
         tmc0 = 8'd0; tmc1 = 8'd0; tf = 3'd0;
     end
     wire [11:0] ss_c1 = {gph, h12, t128, k128};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             gph <= 3'd0; h12 <= 1'b0; t128 <= 7'd0; k128 <= 1'b0;
         end else if (ce_a) begin
@@ -1900,7 +1957,7 @@ module v35_timer (
     // (TMC0's bit 1 and TMC1's bits 5:0 are constant 0)
     wire [79:0] ss_c2 = {tm0, md0, tm1, md1, tmc0[7:2], tmc0[0], tmc1[7:6], tf, q, s0, sm, s1};
     assign ss_co = ss_c2[79];
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             tm0 <= 16'hFFFF; md0 <= 16'hFFFF; tm1 <= 16'hFFFF; md1 <= 16'hFFFF;
             tmc0 <= 8'd0; tmc1 <= 8'd0; tf <= 3'd0; q <= 1'b1;
@@ -1982,7 +2039,7 @@ endmodule
 // (F4) The time base counter: 20 bits at the CPU clock from reset; PRC TB1-0 picks the tap
 // (2^10, 2^13, 2^16, 2^20 clocks; f4_tb, f4_tbl) whose carry raises TBIC (a ce_a strobe).
 module v35_tbc (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire [1:0]  tb,
@@ -1996,10 +2053,10 @@ module v35_tbc (
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     reg [19:0] c = 20'd0;
     initial tbf = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             c <= 20'd0;
             tbf <= 1'b0;
@@ -2050,7 +2107,7 @@ endmodule
 //             service's) empties the buffer. RxB is not reset (silicon keeps it through reset)
 /* verilator lint_off DECLFILENAME */
 module v35_serial #(parameter bit IO_MODE = 1'b1) (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        s_scm,           // a store of SCM (its value) ...
@@ -2082,7 +2139,7 @@ module v35_serial #(parameter bit IO_MODE = 1'b1) (
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     // the inputs, two flops (asynchronous to the core)
     reg [1:0] rx_s = 2'b11, ct_s = 2'b11;
     reg       rx_l = 1'b1, ct_l = 1'b1;     // the levels at the last clock (the edges)
@@ -2099,7 +2156,7 @@ module v35_serial #(parameter bit IO_MODE = 1'b1) (
     wire [3:0]  n = scc[3:0] > 4'd8 ? 4'd8 : scc[3:0];
     // ((WO55) and on every clock of the save state's shift path: a function of the byte store's
     // SCC / BRG, written back before the shift path, so it stands again before the resume)
-    always_ff @(posedge clock)
+    always_ff @(posedge clk)
         if (ce_a || ss_sh)
             per <= {9'd0, brg == 8'd0, brg} << (n + 4'd1);
     wire [17:0] half = {1'b0, per[17:1]};
@@ -2155,7 +2212,7 @@ module v35_serial #(parameter bit IO_MODE = 1'b1) (
                                    rc, rn, rsh, rbf, rerr, rx_l, ct_l, rxb}
                                 : {3'd0, tbf, tb, tbusy, tsh, tn, tc, txd, sr, st, se, rs, rc, rn,
                                    rsh, rbf, rerr, rx_l, ct_l, rxb};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         rx_s <= {rx_s[0], rxd_in};
         ct_s <= {ct_s[0], cts_in};
         if (!reset_n) begin
@@ -2348,7 +2405,7 @@ endmodule
 //   interrupt wait for the burst's end (bu_10, bu1_rq0, f4p_hb) and a channel asking during a
 //   burst is armed at the first start after it (one instruction runs first: bu_01, bu0_rq1)
 module v35_dma (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        we,              // an SFR store (v35_sfr's p_we) ...
@@ -2382,7 +2439,7 @@ module v35_dma (
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     reg [2:0] md0 = 3'd0, md1 = 3'd0;
     reg [1:0] w = 2'b00, edma = 2'b00, go = 2'b00, pend = 2'b00, dfl = 2'b00;
     reg [1:0] rq_s = 2'b00, rq_r = 2'b00, rq_p = 2'b00;
@@ -2430,13 +2487,13 @@ module v35_dma (
     wire [1:0] win = rq[0] ? 2'b01 : {rq[1], 1'b0};    // the highest requesting channel
     assign dm_go = |arm && !gate;
     wire [2:0] md_p = pick ? md1 : md0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         rq_s <= dmarq;
         rq_r <= rq_s;
     end
     wire [36:0] ss_cv = {md0, md1, w, edma, go, pend, dfl, rq_p, pick, arm, act, gate, dm_v, dic,
                          dic_p, tk_ch, tk_in, tk_out, tk_w, tk_ps, tk_pd};
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             md0 <= 3'd0;
             md1 <= 3'd0;

@@ -37,7 +37,7 @@
 module v35_ss #(
     parameter int SS_LEN = 555              // the shift path's length (the map's words 001h ..)
 ) (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,             // the core's reset (v35_top core_reset_n)
     input  wire        ce_a,
     input  wire        ss_req,              // the host's request (hold to ss_parked; low resumes)
@@ -103,7 +103,7 @@ module v35_ss #(
     end
     wire       a_mem = ss_a[9:6] == 4'd0 && ss_a[5:0] != 6'd0 && ss_a[5:0] <= 6'(SS_NW);
     wire [5:0] r_a = st == S_PARK ? ss_a[5:0] : ra;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         rq_q <= ss_req;
         ss_a <= ss_addr;
         ss_d <= ss_din;
@@ -123,7 +123,7 @@ module v35_ss #(
     wire        m_we = (st == S_DUMP && n[3:0] == 4'd15) || (w && a_mem);
     wire [5:0]  m_wa = st == S_DUMP ? 6'(n[9:4]) + 6'd1 : ss_a[5:0];
     wire [15:0] m_wd = st == S_DUMP ? {pk[14:0], ss_sh && co_top} : ss_d;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (m_we)
             mem[m_wa] <= m_wd;
         mem_q <= mem[r_a];
@@ -135,7 +135,7 @@ module v35_ss #(
     assign ss_shn = reset_n && (st == S_RUN ? ce_a && x_park
                               : (st == S_DUMP || st == S_LOAD) ? 32'(n) + 1 < SS_LEN
                               : st == S_LD1 ? 1'b1 : ss_sh);
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             frz <= 1'b0;
             st <= S_RUN;

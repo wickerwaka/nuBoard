@@ -5053,3 +5053,21 @@ sessions, every program EQUAL):** measurement only. **The in-service round's lev
   flush, the queue, loader, sequencer and EU registers saved, 1,594 bits, parks exact
   against the unparked run, 12,227 LUT4) was built and NOT landed: the user chose this
   version and its delay.
+
+- 2026-11-29, v35_top's interface cleaned up (user's direction; logs build/overseer/iface).
+  `clock` is `clk` in every core module and `x_rise` is `ce`; `x_fall` is removed. The
+  packed vectors are gone: `input_levels` is now `ns`, `nmi`, `intp_n[2:0]`, `int_req`,
+  `dmarq[1:0]`, `rxd[1:0]`, `cts_n[1:0]`; `pins_in` is `p0_in`, `p1_in`, `p2_in`; `pins`
+  is `p0_out`/`p0_oe`, `p1_out`/`p1_oe`, `p2_out`/`p2_oe` (an enable per bit) plus the
+  named functions `tout`, `sck0_n`, `dmaak_n[1:0]`, `tc_n[1:0]`, `hldak_n`, `txd[1:0]`,
+  `rsck0`/`rsck0_oe` (the /CTS0 pin's output, old bit 26) beside `intak_n`. `ready` and
+  `hldrq` are named ports and the only source of READY and HLDRQ (through the same two
+  sampler flops, still read only under PMC1.7 / PMC2.7); P17 and P27 port reads still
+  come from `p1_in[7]` / `p2_in[7]`. CLKOUT has no named port (it is `p0_out[7]`). The
+  keeper register, the state map and format word 5302h are unchanged; the enables and
+  function selects are 39 new flops in v35_sfr, loaded on the clocks the pins load,
+  classed DERIVED. The harness repacks the named ports into its old vectors, so traces
+  are unchanged. Checked: lint, unit tests, corpus 30,385 with 0 rows differing against
+  land55, the intr, dma, periph, serial, onchip, ready and clkout gate logs identical to
+  land54, save-state round trips 718 of 718. Efinity not re-run. Port budgets in
+  test_v35_struct unchanged (only `clock` -> `clk` in the test). Synced to nuV35.

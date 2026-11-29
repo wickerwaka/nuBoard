@@ -55,7 +55,7 @@ import v35_pkg::*;
 // verilator lint_on IMPORTSTAR
 module v35_loader
 (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        ce_b,
@@ -334,7 +334,7 @@ module v35_loader
     // middle at a read's B3 (ce_mid, the edge ce_a shares), written as the datum register's
     // own block is. README "F5t"
     v35_btag_t tg_lo = v35_btag_t'(6'b000010), tg_hi = v35_btag_t'(6'b000010);
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (h_dlv_ld) begin
             tg_lo <= bt_f(h_dlv_nx[7:0]);
             tg_hi <= bt_f(h_dlv_nx[15:8]);
@@ -607,7 +607,7 @@ module v35_loader
     // (work order 29) the second head byte raw: since the staging load reads sx1_b, only the
     // checks read it (`+v35_chk`, here and v35_top's translation check)
     reg [7:0]  sb1_b = 8'h00;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (ce_b)
             sb1_b <= sb1;
     end
@@ -621,7 +621,7 @@ module v35_loader
     reg        ro_b = 1'b0;             // (qprobe rule 12) the next opcode released now
     reg        hrel_b = 1'b0, hw_b = 1'b0;     // (qprobe rule 11) HALT released now; the halt word
     initial hp_b = 1'b0;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (ce_b) begin
             rls_b <= rls;
             ex_lb <= ex;
@@ -722,7 +722,7 @@ module v35_loader
     // clock's word was the dispatch): a take out of HALT's loop dispatches with no E, and the stop that the
     // release's E would have lifted must not hold the take's vector read a clock
     reg        dsp_q = 1'b0;
-    always_ff @(posedge clock) if (ce_a) dsp_q <= disp_b;
+    always_ff @(posedge clk) if (ce_a) dsp_q <= disp_b;
     wire       hp_nx = hrel_b ? 1'b1 : (flush_b || hw_b || (dsp_q && ex_lb)) ? 1'b0 : hp;
     // ------------------------------------------------------------ the end of the clock (ce_a)
     // the staging load's byte ((work order 29) the twins: translated in secure mode)
@@ -806,13 +806,13 @@ module v35_loader
     end
     wire [5:0] ims_nx = (!flush_b && sload_b) ? im_f(s_nb) : ims;
     wire [5:0] imo_nx = im_f(op_nx);
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n)
             zc <= zc_f(ln, flush_w, ims, imo);
         else if (ce_a)
             zc <= zc_f(lx, flush_w_nx, ims_nx, imo_nx);
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             lr1 <= lrg_f(ta(1'b1, flush_w, 1'b1, ln));
             lr0 <= lrg_f(ta(1'b1, flush_w, 1'b0, ln));
@@ -823,7 +823,7 @@ module v35_loader
             lrx <= lrg_f(ta(1'b0, 1'b0, need_b == 3'd0, lx));
         end
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             // (work order 28) d1r holds in reset: it is v35_udec1(op) on every clock (both start at
             // 00h's, both hold in reset, both load at ce_a: op with s_b, d1r with ds at an E pop,
@@ -838,13 +838,13 @@ module v35_loader
     end
     // (timing repair 1) rp: the word register's ro / pop load at ce_a and in every reset clock
     // (v35_useq), mra is 0 in reset, rdm (modrm) holds in reset
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n)
             rp <= {2'd0, ro_nx} + ((pop_nx == PP_RD) ? {1'b0, rdm} : 3'd0);
         else if (ce_a)
             rp <= {2'd0, ro_nx} + {2'd0, mra_nx} + ((pop_nx == PP_RD) ? {1'b0, mcnt_f(modrm_nx[7:6], modrm_nx[2:0])} : 3'd0);
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             mpm <= 1'b0;
             mra <= 1'b0;
@@ -862,7 +862,7 @@ module v35_loader
             hp <= hp_nx;
         end
     end
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (!reset_n) begin
             ds <= v35_udec1(s_b);
             ims <= im_f(s_b);
@@ -933,7 +933,7 @@ module v35_loader
     // front end's registers: the class file's DERIVED exit / flush)
     reg [6:0] chk_age = 7'd0;
     reg [4:0] chk_rs = 5'd31;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
         if (reset_n && chk_age == 7'd127)
             chk_rs <= 5'd0;
@@ -941,7 +941,7 @@ module v35_loader
             chk_rs <= chk_rs + 5'd1;
     end
     wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             if ((s_v && ds !== v35_udec1(s_b)) || df !== dsp_f(v35_udec1(op), v35_udec2_ref(op, mp), mp) || hh !== hd_ref(sb0, df.eab) || d1r !== v35_udec1(op)
                 || imo !== im_f(op) || (s_v && ims !== im_f(s_b))
@@ -962,7 +962,7 @@ module v35_loader
     end
     // (work order 28) every clock, reset included: d1r is the first level of op (it holds in reset)
     integer d1_n = 0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && d1r !== v35_udec1(op)) begin
             d1_n = d1_n + 1;
             if (d1_n <= 20)
@@ -973,7 +973,7 @@ module v35_loader
         $display("v35 chk: loader: %0d clocks with d1r off the first level of op", d1_n);
     // (work order 28) every clock: the compact second level of the head byte against the full table
     integer d2_n = 0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && dec2r !== v35_udec2_ref(op, sb0)) begin
             d2_n = d2_n + 1;
             if (d2_n <= 20)
@@ -983,7 +983,7 @@ module v35_loader
     final if (chk_on && d2_n != 0)
         $display("v35 chk: loader: %0d clocks with the compact second level off the full table", d2_n);
     // (MX5c) every clock: the registered outcomes against the function's
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && (lrs !== lrg_f(ltx) || z1f !== z1
                                   || tg_lo !== bt_f(h_dlv[7:0]) || tg_hi !== bt_f(h_dlv[15:8])
                                   || zc !== zc_f(ln, flush_w, ims, imo))) begin
@@ -1002,7 +1002,7 @@ module v35_loader
     wire [2:0] pops_rb = {2'd0, opop_b} + {2'd0, mpop_b} + {2'd0, epop_b};
     wire [3:0] np_b = {3'd0, opop_b || mpop_b} + {3'd0, sload_b};
     wire [3:0] oadj_run = oadj_ref + np_b - {1'b0, rls_b};
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             d_ref <= 3'd0;
             oadj_ref <= 4'd0;
@@ -1014,7 +1014,7 @@ module v35_loader
         end
     end
     integer rsync_n = 0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             if (disp_b && !flush_b && oadj_run != {3'd0, s_v_nx} + {3'd0, mpp}) begin
                 rsync_n = rsync_n + 1;
@@ -1032,7 +1032,7 @@ module v35_loader
     end
     integer trp_n = 0;
     // (timing repair 1) the next opcode's decode and v35_uml against the direct lookups
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && (d1_nx !== v35_udec1(op_nx) || ds !== v35_udec1(s_b)
                                   || ml_nx !== (v35_udec1(op_nx).has_modrm && v35_uml(op_nx, mp_nx)))) begin
             trp_n = trp_n + 1;
@@ -1044,7 +1044,7 @@ module v35_loader
     wire [1:0] rdc_x = pop != PP_RD ? 2'd0 : modrm[7:6] == 2'd1 ? 2'd1
                      : (modrm[7:6] == 2'd2 || (modrm[7:6] == 2'd0 && modrm[2:0] == 3'd6)) ? 2'd2 : 2'd0;
     wire [2:0] rls_x = !ex ? 3'd0 : {2'd0, ro} + ((rl == RL_X) ? 3'd0 : {1'd0, rl}) + {2'd0, mra} + {1'b0, rdc_x};
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && (rls !== rls_x || rdm !== mcnt_f(modrm[7:6], modrm[2:0]))) begin
             trp_n = trp_n + 1;
             if (trp_n <= 20)
@@ -1062,7 +1062,7 @@ module v35_loader
     string lfn;
     integer lt = 0;
     initial if ($value$plusargs("v35_ldbg=%s", lfn)) lfd = $fopen(lfn, "w");
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (lfd != 0 && reset_n && ce_a) begin
             $fdisplay(lfd, "l %0d s_v %0d need %0d need_n %0d epop %0d opop %0d mpop %0d sload %0d np %0d rd %0d win %0d",
                       lt, s_v, need, need_n, epop, opop, mpop, sload, ltx.np, pop_n, q_avail);

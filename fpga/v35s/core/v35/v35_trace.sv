@@ -19,7 +19,7 @@
 module v35_trace
     import v35_front_pkg::*;
 (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,
     input  wire        g_start,
@@ -89,7 +89,7 @@ module v35_trace
         endcase
     endfunction
 
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             t <= 32'd0;
             running <= 1'b0;
@@ -128,7 +128,7 @@ module v35_trace
         end
     end
 `else
-    wire unused = &{1'b0, clock, reset_n, ce_a, g_start, g_kind, g_addr, g_width, g_len, start, epop,
+    wire unused = &{1'b0, clk, reset_n, ce_a, g_start, g_kind, g_addr, g_width, g_len, start, epop,
                     start_trap, entry, pc, take, load, post, post_kind, issue, b2b, abort, room,
                     flag, why, upc};
 `endif

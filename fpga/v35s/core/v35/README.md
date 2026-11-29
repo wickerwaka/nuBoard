@@ -2,6 +2,51 @@
 
 Design record: `docs/v35s-core-v2.md`. This README holds the per-directory notes.
 
+## Top-level interface (`v35_top`)
+
+One clock, `clk` (the fabric clock); every register in the core is clocked by it. `ce` is the
+enable of X1's rise: the CPU clock is 2, 4 or 8 of them (PRC.PCK; 8 from reset). The input
+pins are asynchronous: each lands in a register (two flops for the ports, READY and HLDRQ)
+before any logic reads it. An output is a register or a gate of registers.
+
+| Port | Dir | Width | Meaning |
+|---|---|---|---|
+| `clk` | in | 1 | fabric clock |
+| `ce` | in | 1 | X1's rise (the CPU clock's divider counts these) |
+| `reset_n` | in | 1 | RESET, active low |
+| `data_in` | in | 16 | D15-D0 as the bus drives them (sampled mid-B3) |
+| `ns` | in | 1 | N/S: 1 normal, 0 secure (MD at an interrupt entry) |
+| `nmi` | in | 1 | NMI (edge by INTM ESNMI) |
+| `intp_n` | in | 3 | /INTP0-2 (each edge by INTM ES0-2) |
+| `int_req` | in | 1 | INT, high requests (read while PMC1 bit 4 selects P14's INT; POLL reads it while PM1 bit 4 makes P14 an input) |
+| `dmarq` | in | 2 | DMARQ0/1, high requests |
+| `rxd` | in | 2 | RxD0/1 (idle high) |
+| `cts_n` | in | 2 | /CTS0/1 |
+| `ready` | in | 1 | READY, low extends a bus cycle; read only while PMC1 bit 7 selects P17's READY. The only source of READY |
+| `hldrq` | in | 1 | HLDRQ, high requests the bus; read only while PMC2 bit 7 selects P27's HLDRQ. The only source of HLDRQ |
+| `p0_in`, `p1_in`, `p2_in` | in | 8 each | the port pins' levels; a bit in input mode reads its pin (P10-P12 read NMI, /INTP0-1; P17 / P27 read their pins, not `ready` / `hldrq`) |
+| `a0`, `a19`, `a18_ube`, `mux_address` | out | 1, 1, 1, 9 | the multiplexed address (B1 row, B2 column / /UBE) |
+| `data_out` | out | 16 | the write datum |
+| `mreq_n`, `mstb_n`, `iostb_n`, `read_write`, `refrq_n` | out | 1 each | the bus strobes, R/W, /REFRQ |
+| `intak_n` | out | 1 | /INTAK (P13 while PMC1 bit 3 selects it; 1 otherwise) |
+| `p0_out`, `p1_out`, `p2_out` | out | 8 each | the ports' pin levels: the latch in output mode, the selected output function (CLKOUT on P07, /INTAK, TOUT, /SCK0, /DMAAK0/1, /TC0/1, /HLDAK); where the enable is 0 the level last driven |
+| `p0_oe`, `p1_oe`, `p2_oe` | out | 8 each | 1: the CPU drives the bit (output mode, or an output function selected). P10-P12, P20, P23, P27: always 0 |
+| `tout` | out | 1 | TOUT as P15 shows it; 1 while PMC1 bit 5 does not select it |
+| `sck0_n` | out | 1 | /SCK0 as P16 shows it; 1 while PMC1 bit 6 does not select it |
+| `dmaak_n` | out | 2 | /DMAAK0 (P21) / /DMAAK1 (P24); each 1 while PMC2 bit 1 / 4 does not select it |
+| `tc_n` | out | 2 | /TC0 (P22) / /TC1 (P25); each 1 while PMC2 bit 2 / 5 does not select it |
+| `hldak_n` | out | 1 | /HLDAK as P26 shows it; 1 while PMC2 bit 6 does not select it |
+| `txd` | out | 2 | TxD0/1, always driven (idle high) |
+| `rsck0`, `rsck0_oe` | out | 1, 1 | the /CTS0 pin's output: channel 0's RSCK0 while `rsck0_oe` (its I/O interface mode); else the level last driven |
+| `tt_we`, `tt_a`, `tt_d` | in | 1, 8, 8 | the secure mode's translation table's load port (load it in reset) |
+| `ss_req`, `ss_parked`, `ss_addr`, `ss_din`, `ss_we`, `ss_rd`, `ss_dout`, `ss_valid` | in / out | | save state (work orders 54, 55 below; tie `ss_req`, `ss_we`, `ss_rd` low when unused) |
+
+The named function outputs and every `p*_out` / `p*_oe` / `rsck0*` bit move on the same fabric
+clock (they are read off v35_sfr's pin register and enables registered beside it); `txd`,
+`rsck0` and the port bits are that register's bits. The harness (`fpga/v35s/v35s_harness.sv`)
+packs them back into its recorder's pin vector ("Pin vector") and unpacks its input levels
+(register 8E) into the named inputs.
+
 ## MX0: the microprogram, the registered-ROM sequencer, the register-form routines
 
 Design: `docs/v35s-mechanisms.md` (sections 3, 4, 7, 8). MX0 replaces the fitted sequencer

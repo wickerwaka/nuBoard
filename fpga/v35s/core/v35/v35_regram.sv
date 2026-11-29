@@ -21,7 +21,7 @@
 // Reset contents: zero but PS = FFFFh in every bank (the chain wrapper's init_s: PS FFFFh; the
 // prelude loads the rest; the PSW's RB 7 at reset is the EU's).
 module v35_regram (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        ce_a,
     input  wire        ce_b,          // (S7b) the CPU clock's second tick (the pipeline registers)
     // port A: read address for the next clock, write (at ce_a)
@@ -104,7 +104,7 @@ module v35_regram (
     wire [6:0] w_a = ce_a ? wa_addr : o_wa;
     wire [1:0] w_be = ce_a ? wa_be : o_be;
     wire [15:0] w_d = ce_a ? wa_data : o_wd;
-    always_ff @(posedge clock) begin
+    always_ff @(posedge clk) begin
         if (ce_a || ce_b || ss_rw) begin
             if (w_en && w_be[0]) begin
                 ae[w_a] <= w_d[7:0];

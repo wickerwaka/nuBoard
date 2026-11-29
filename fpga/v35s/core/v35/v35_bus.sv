@@ -55,7 +55,7 @@
 module v35_bus
     import v35_front_pkg::*;
 (
-    input  wire        clock,
+    input  wire        clk,
     input  wire        reset_n,
     input  wire        ce_a,          // end of a CPU clock
     input  wire        ce_b,          // (S7b) the CPU clock's second tick (the pipeline registers)
@@ -191,7 +191,7 @@ module v35_bus
     // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
     // of the net a module, the enable's fan-out local
     reg         ss_sh = 1'b0;
-    always @(posedge clock) ss_sh <= ss_shn;
+    always @(posedge clk) ss_sh <= ss_shn;
     function automatic logic [2:0] rf_len(input logic [1:0] rfw);   // 3 + RFM.RFW
         case (rfw)
             2'd0: rf_len = 3'd3;
@@ -386,7 +386,7 @@ module v35_bus
     reg  [2:0]  g_kind_b = K_NONE, grant_len_b = 3'd0;
     reg  [19:0] g_addr_b = 20'd0;
     reg  [1:0]  g_width_b = BW_WORD, g_half_b = 2'd0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             g_start_b <= 1'b0;       // (the strobes at ce_mid read it before the first ce_b)
             wl_b <= 1'b0;
@@ -488,7 +488,7 @@ module v35_bus
     wire        lg_a = g_fetch ? (pend || (lg && nl && dlv_fetch && lv_q.nrl)) : lg;
     wire        nl_a = g_fetch ? 1'b0 : (lg && in_f && sec_last) ? lv_q.cf : nl;
     wire        pd_a = (eu_r || req_ack || g_second) ? (pend || lv_q.c4) : gave ? pend : 1'b0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             lg_b <= 1'b0;
             fe_b <= 1'b0;
@@ -511,7 +511,7 @@ module v35_bus
             sk_b <= gave;
         end
     end
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             lg <= 1'b0;
             fe <= 1'b0;
@@ -585,7 +585,7 @@ module v35_bus
     // stood then; Q33's table holds for it as for the unarmed write, round 17). Not on the clock
     // after a fetch's last (dlv_fetch: the back-to-back case is Q33's, dc). Registers but ex
     wire        aid = !dlv_fetch && c4r && ((un_w && ex) || (rs1 && req_cyc == RQ_MEMR));
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             lc_b <= 1'b0;
             wur_b <= 1'b0;
@@ -604,7 +604,7 @@ module v35_bus
             fx_b <= g_fetch ? ((lw && (pend || req_done)) || (fx && sk_b)) : fx;   // trial T3: the fetch that gave way to a boundary keeps the mark
         end
     end
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             lc <= 1'b0;
             wur <= 1'b0;
@@ -853,7 +853,7 @@ module v35_bus
                    || (cr_k && (cbw_nx || b4w_nx || (b2s_nx && !few_b && !c3n_nx)))
                    || (wk_nx.rlx && !wk_nx.bi && !wk_nx.flush && (wk_nx.alt ? sla_nx : sl_nx))
                    || (wk_nx.rlx && wk_nx.bi && (wk_nx.alt ? (fb_nx && !fl_n) : (fy_nx || yw_nx)));
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n || ce_a) begin
             wkd <= wk_nx.disp && !wk_nx.bi;     // ((r24) dispatch with bi: kbp's code, a B word)
             wkf <= wk_nx.flush && !wk_nx.alt && !wk_nx.rlx;     // (round 23: flush with alt is the strict word; (WO48) with rlx: krl)
@@ -887,7 +887,7 @@ module v35_bus
             ler <= sle;
         end
     end
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             c_valid <= 1'b0;
             c_kind <= K_NONE;
@@ -958,7 +958,7 @@ module v35_bus
     reg         wd_w = 1'b0;
     wire        wd_cap = busy && pos_now == 3'd1 && c_half != 2'd2
                          && (c_kind == K_WRITE || c_kind == K_IO_WRITE);
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (ce_a && wd_cap) begin
             wd_r <= req_data;
             wd_w <= req_width;
@@ -1088,7 +1088,7 @@ module v35_bus
         hlda_n = 1'b1;
     end
 
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             read_write_r <= 1'b1;
             refresh_row <= 9'd0;
@@ -1107,7 +1107,7 @@ module v35_bus
         end
     end
 
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             mreq_n <= 1'b1;
             mstb_n <= 1'b1;
@@ -1215,7 +1215,7 @@ module v35_bus
     assign sfr_rdgo = oc_rdgo && !oc_ram;
     assign sfr_d = oc_sw ? {req_data[7:0], req_data[15:8]} : req_data;
     wire        g_even2 = (g_half_b == 2'd1 && !g_addr_b[0]) || (g_half_b == 2'd2 && g_addr_b[0]);
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             sfr_open <= 1'b0;
             oc_first <= 1'b0;
@@ -1256,7 +1256,7 @@ module v35_bus
     wire        b3_read = n_valid && n_pos == n_len - 3'd1 && k_read(n_kind);
     assign done_nx = n_internal ? oc_data : data_in;
     assign done_ld = ce_mid && b3_read;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (done_ld)
             done_r <= done_nx;
     end
@@ -1297,7 +1297,7 @@ module v35_bus
     // front end's registers: the class file's DERIVED exit / flush)
     reg [6:0] chk_age = 7'd0;
     reg [4:0] chk_rs = 5'd31;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
         if (reset_n && chk_age == 7'd127)
             chk_rs <= 5'd0;
@@ -1307,7 +1307,7 @@ module v35_bus
     wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
     // (MX5c) every fabric clock: the expanded grant against the direct form, the pins' selected
     // values against the update from it
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && (gn !== gnt_x || pn_x !== (ce_e ? pin_f(gn) : ph) || fr !== fr_x)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
@@ -1317,7 +1317,7 @@ module v35_bus
     end
     // (consol) the request datum where the B2 latch was read: the pair's second half's drive
     // and an on-chip store's write
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a && dp_v && dp_half == 2'd2 && req_data[15:8] !== wd_r[15:8]) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
@@ -1330,7 +1330,7 @@ module v35_bus
     // reaches the SFR page (its words are pairs)
     reg  [15:0] ld_d = 16'd0;
     reg         ld_w = 1'b0, ld_v = 1'b0;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             if (ld_v && eu_dlv) begin
                 ld_v <= 1'b0;
@@ -1358,7 +1358,7 @@ module v35_bus
     // select is the cycle's own field
     wire [2:0]  x_blen = gn.sfr ? bl_sfr : k_io(gn.kind) ? bl_io : wlen(wfld(wtc, wblk(g_addr[19:17])));
     wire        x_rdy = !gn.sfr && rdy_en && (k_io(gn.kind) ? wf_io : wfld(wtc, wblk(g_addr[19:17]))) == 2'd3;
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_b && gn.start && (gn.blen !== x_blen || gn.rdy !== x_rdy)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
@@ -1367,14 +1367,14 @@ module v35_bus
         end
     end
     // (step D) the pins' B2 (dp_v at ce_a, not the pair's second half) is a latch capture
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a && dp_v && dp_half != 2'd2 && !wd_cap) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: bus: a write's B2 without the datum latch's capture at %0t", $time);
         end
     end
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             if (g_start_b !== g_start) begin
                 chk_n = chk_n + 1;
@@ -1437,7 +1437,7 @@ module v35_bus
     reg diag = 1'b0;
     reg error = 1'b0, err_seen = 1'b0;
     initial diag = $test$plusargs("v35_diag");
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (!reset_n) begin
             error <= 1'b0;
             err_seen <= 1'b0;
@@ -1455,7 +1455,7 @@ module v35_bus
     integer gdbg = 0, gdbg_t = 0;
     string gdbg_n;
     initial if ($value$plusargs("v35_gdbg=%s", gdbg_n)) gdbg = $fopen(gdbg_n, "w");
-    always @(posedge clock) begin
+    always @(posedge clk) begin
         if (gdbg != 0 && reset_n && ce_a) begin
             $fdisplay(gdbg, "g %0d free%0d rv%0d fr%0d g%0d",
                       gdbg_t, free, req_v, fetch_req,

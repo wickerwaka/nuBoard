@@ -1,6 +1,6 @@
 """(S7b) Write the timing wrapper's top (v35_tw_top) for one V35S core v2 module: its ports, read
 from the module's header, cut from v35_tw_in's chain (inputs) and gathered onto v35_tw_out's
-fold (outputs); `clock` is the wrapper's clock (clk_sys). Packed-struct ports take their width
+fold (outputs); `clk` is the wrapper's clock (clk_sys). Packed-struct ports take their width
 from $bits of their type. Used by v35_timing.sh.
 
 usage: v35_tw.py MODULE_FILE MODULE_NAME OUT_FILE
@@ -64,7 +64,7 @@ for item in [x.strip() for x in ports_txt.split(',')]:
         raise SystemExit(f'{name}: a port before its direction: {item}')
     ports.append((cur_dir, cur_w, pname, cur_t))
 
-ins = [p for p in ports if p[0] == 'input' and p[2] != 'clock']
+ins = [p for p in ports if p[0] == 'input' and p[2] != 'clk']
 outs = [p for p in ports if p[0] == 'output']
 L = []
 L.append('`timescale 1ns/1ps')
@@ -95,8 +95,8 @@ L.append('    v35_tw_in #(.N(NI)) tw_in (.clock(clk_sys), .si, .q(in_q));')
 L.append(f'    {name} dut (')
 conns = []
 for d, w, n, t in ports:
-    if n == 'clock':
-        conns.append('        .clock(clk_sys)')
+    if n == 'clk':
+        conns.append('        .clk(clk_sys)')
     elif d == 'input' and t is not None:
         # a named (enum or struct) type: cast the chain's bits to it (an enum port takes no
         # plain vector, Verific VERI-1348)

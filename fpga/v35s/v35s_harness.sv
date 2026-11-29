@@ -202,11 +202,50 @@ module v35s_harness #(
         {model_lane_data_in[15:8], intak_vector} : model_lane_data_in;
 
 `ifdef V35S_CORE_V35
-    // the V35S core v2 (docs/v35s-core-v2.md; build_sim.sh direct v35)
+    // the V35S core v2 (docs/v35s-core-v2.md; build_sim.sh direct v35): its named input pins
+    // from the levels (register 8E's order), READY and HLDRQ as P17 / P27 carried them; its
+    // named output pins packed back into the recorder's pin vector (above, "Pin vector")
+    wire [7:0] model_p0_out, model_p1_out, model_p2_out;
+    wire [1:0] model_txd;
+    wire       model_rsck0;
     v35_top model (
+        .clk(clock),
+        .ce(x_rise),
+        .reset_n(executing && mode[0]),
+        .data_in(model_data_in),
+        .ns(model_levels[0]), .nmi(model_levels[1]), .intp_n(model_levels[4:2]),
+        .int_req(model_levels[5]), .dmarq(model_levels[7:6]), .rxd(model_levels[10:9]),
+        .cts_n(model_levels[12:11]),
+        .ready(model_pins_in[15]),      // P17 as the board drove it (READY)
+        .hldrq(model_pins_in[23]),      // P27 (HLDRQ)
+        .a0(model_a0),
+        .a19(model_a19),
+        .a18_ube(model_a18_ube),
+        .mux_address(model_mux_address),
+        .data_out(model_data_out),
+        .mreq_n(model_mreq_n),
+        .mstb_n(model_mstb_n),
+        .iostb_n(model_iostb_n),
+        .read_write(model_read_write),
+        .refrq_n(model_refrq_n),
+        .intak_n(model_core_intak_n),   // (F3b) the core v2's /INTAK
+        .p0_in(model_pins_in[7:0]), .p1_in(model_pins_in[15:8]), .p2_in(model_pins_in[23:16]),
+        .p0_out(model_p0_out), .p0_oe(), .p1_out(model_p1_out), .p1_oe(),
+        .p2_out(model_p2_out), .p2_oe(),
+        .tout(), .sck0_n(), .dmaak_n(), .tc_n(), .hldak_n(),
+        .txd(model_txd), .rsck0(model_rsck0), .rsck0_oe(),
+        .tt_we(model_tt_we),            // (work order 29) the translation table's load port
+        .tt_a(model_tt_a),
+        .tt_d(model_tt_d),
+        .ss_req(model_ss_req),          // (work order 54) save state: simulation only (below)
+        .ss_parked(model_ss_parked),
+        .ss_addr(model_ss_addr), .ss_din(model_ss_din), .ss_we(model_ss_we), .ss_rd(model_ss_rd),
+        .ss_dout(model_ss_dout), .ss_valid(model_ss_valid)
+    );
+    // (each bit's level whether driven or not: the pin vector's bits are the core's pin register)
+    assign model_core_pins = {5'd0, model_rsck0, model_txd, model_p2_out, model_p1_out, model_p0_out};
 `else
     v35s_model model (
-`endif
         .clock(clock),
         .x_rise(x_rise),
         .x_fall(x_fall),
@@ -223,20 +262,9 @@ module v35s_harness #(
         .mstb_n(model_mstb_n),
         .iostb_n(model_iostb_n),
         .read_write(model_read_write),
-`ifdef V35S_CORE_V35
-        .intak_n(model_core_intak_n),   // (F3b) the core v2's /INTAK
-        .pins_in(model_pins_in),        // (F4) the port pins as the board drives them
-        .pins(model_core_pins),         // (F4) the core v2's output pins
-        .tt_we(model_tt_we),            // (work order 29) the translation table's load port
-        .tt_a(model_tt_a),
-        .tt_d(model_tt_d),
-        .ss_req(model_ss_req),          // (work order 54) save state: simulation only (below)
-        .ss_parked(model_ss_parked),
-        .ss_addr(model_ss_addr), .ss_din(model_ss_din), .ss_we(model_ss_we), .ss_rd(model_ss_rd),
-        .ss_dout(model_ss_dout), .ss_valid(model_ss_valid),
-`endif
         .refrq_n(model_refrq_n)
     );
+`endif
 
 `ifdef V35S_CORE_V35
     // (work order 29) register c8: one write a table entry, a one-clock tt_we
@@ -1377,317 +1405,322 @@ module v35s_harness #(
         if (243 >= k0 && 243 < k1) model.sfr.opmc0 <= type(model.sfr.opmc0)'(8'({$random(s)}));
         if (244 >= k0 && 244 < k1) model.sfr.opmc1 <= type(model.sfr.opmc1)'(8'({$random(s)}));
         if (245 >= k0 && 245 < k1) model.sfr.opmc2 <= type(model.sfr.opmc2)'(8'({$random(s)}));
-        if (246 >= k0 && 246 < k1) model.sfr.pin_r <= type(model.sfr.pin_r)'(24'({$random(s)}));
-        if (247 >= k0 && 247 < k1) model.sfr.pin_s <= type(model.sfr.pin_s)'(24'({$random(s)}));
-        if (248 >= k0 && 248 < k1) model.sfr.poll_p14 <= type(model.sfr.poll_p14)'(1'({$random(s)}));
-        if (249 >= k0 && 249 < k1) model.sfr.rd_data <= type(model.sfr.rd_data)'(16'({$random(s)}));
-        if (250 >= k0 && 250 < k1) model.sfr.ser0.ct_s <= type(model.sfr.ser0.ct_s)'(2'({$random(s)}));
-        if (251 >= k0 && 251 < k1) model.sfr.ser0.per <= type(model.sfr.ser0.per)'(18'({$random(s)}));
-        if (252 >= k0 && 252 < k1) model.sfr.ser0.rx_s <= type(model.sfr.ser0.rx_s)'(2'({$random(s)}));
-        if (253 >= k0 && 253 < k1) model.sfr.ser1.ct_s <= type(model.sfr.ser1.ct_s)'(2'({$random(s)}));
-        if (254 >= k0 && 254 < k1) model.sfr.ser1.per <= type(model.sfr.ser1.per)'(18'({$random(s)}));
-        if (255 >= k0 && 255 < k1) model.sfr.ser1.rx_s <= type(model.sfr.ser1.rx_s)'(2'({$random(s)}));
-        if (256 >= k0 && 256 < k1) model.sfr.tp_b <= type(model.sfr.tp_b)'(1'({$random(s)}));
-        if (257 >= k0 && 257 < k1) model.sfr.wo_b <= type(model.sfr.wo_b)'(8'({$random(s)}));
-        if (258 >= k0 && 258 < k1) model.sfr.ww_b <= type(model.sfr.ww_b)'(1'({$random(s)}));
-        if (259 >= k0 && 259 < k1) model.state_n <= type(model.state_n)'(6'({$random(s)}));
-        if (260 >= k0 && 260 < k1) model.useq.cnt <= type(model.useq.cnt)'(9'({$random(s)}));
-        if (261 >= k0 && 261 < k1) model.useq.d1_b <= type(model.useq.d1_b)'(12'({$random(s)}));
-        if (262 >= k0 && 262 < k1) model.useq.dc_b <= type(model.useq.dc_b)'(1'({$random(s)}));
-        if (263 >= k0 && 263 < k1) model.useq.dr_b <= type(model.useq.dr_b)'(12'({$random(s)}));
-        if (264 >= k0 && 264 < k1) model.useq.ecc_b <= type(model.useq.ecc_b)'(1'({$random(s)}));
-        if (265 >= k0 && 265 < k1) model.useq.ech_b <= type(model.useq.ech_b)'(12'({$random(s)}));
-        if (266 >= k0 && 266 < k1) model.useq.ecr_b <= type(model.useq.ecr_b)'(1'({$random(s)}));
-        if (267 >= k0 && 267 < k1) model.useq.ex_b <= type(model.useq.ex_b)'(1'({$random(s)}));
-        if (268 >= k0 && 268 < k1) model.useq.ig_b <= type(model.useq.ig_b)'(1'({$random(s)}));
-        if (269 >= k0 && 269 < k1) model.useq.il_b <= type(model.useq.il_b)'(8'({$random(s)}));
-        if (270 >= k0 && 270 < k1) model.useq.len_b <= type(model.useq.len_b)'(3'({$random(s)}));
-        if (271 >= k0 && 271 < k1) model.useq.retr <= type(model.useq.retr)'(12'({$random(s)}));
-        if (272 >= k0 && 272 < k1) model.useq.sg_b <= type(model.useq.sg_b)'(1'({$random(s)}));
-        if (273 >= k0 && 273 < k1) model.useq.sp_b <= type(model.useq.sp_b)'(1'({$random(s)}));
-        if (274 >= k0 && 274 < k1) model.useq.w_b <= type(model.useq.w_b)'(1'({$random(s)}));
-        if (275 >= k0 && 275 < k1) model.useq.wk_b <= type(model.useq.wk_b)'(1'({$random(s)}));
-        if (276 >= k0 && 276 < k1) model.sfr.st[2][6:0] <= 7'({$random(s)});
-        if (277 >= k0 && 277 < k1) model.sfr.st[3][7:0] <= 8'({$random(s)});
-        if (278 >= k0 && 278 < k1) model.sfr.st[4][7:0] <= 8'({$random(s)});
-        if (279 >= k0 && 279 < k1) model.sfr.st[5][7:0] <= 8'({$random(s)});
-        if (280 >= k0 && 280 < k1) model.sfr.st[6][7:0] <= 8'({$random(s)});
-        if (281 >= k0 && 281 < k1) model.sfr.st[7][7:0] <= 8'({$random(s)});
-        if (282 >= k0 && 282 < k1) model.sfr.st[8][3:0] <= 4'({$random(s)});
-        if (283 >= k0 && 283 < k1) model.sfr.st[9][3:0] <= 4'({$random(s)});
-        if (284 >= k0 && 284 < k1) model.sfr.st[10][2:0] <= 3'({$random(s)});
-        if (285 >= k0 && 285 < k1) model.sfr.st[11][7:0] <= 8'({$random(s)});
-        if (286 >= k0 && 286 < k1) model.sfr.st[12][7:0] <= 8'({$random(s)});
-        if (287 >= k0 && 287 < k1) model.sfr.st[13][7:0] <= 8'({$random(s)});
-        if (288 >= k0 && 288 < k1) model.sfr.st[14][7:0] <= 8'({$random(s)});
-        if (289 >= k0 && 289 < k1) model.sfr.st[15][7:0] <= 8'({$random(s)});
-        if (290 >= k0 && 290 < k1) model.sfr.st[18][0:0] <= 1'({$random(s)});
-        if (291 >= k0 && 291 < k1) model.sfr.st[18][3:3] <= 1'({$random(s)});
-        if (292 >= k0 && 292 < k1) model.sfr.st[19][7:0] <= 8'({$random(s)});
-        if (293 >= k0 && 293 < k1) model.sfr.st[20][7:0] <= 8'({$random(s)});
-        if (294 >= k0 && 294 < k1) model.sfr.st[21][7:0] <= 8'({$random(s)});
-        if (295 >= k0 && 295 < k1) model.sfr.st[22][7:0] <= 8'({$random(s)});
-        if (296 >= k0 && 296 < k1) model.sfr.st[23][7:0] <= 8'({$random(s)});
-        if (297 >= k0 && 297 < k1) model.sfr.st[24][7:0] <= 8'({$random(s)});
-        if (298 >= k0 && 298 < k1) model.sfr.st[25][7:0] <= 8'({$random(s)});
-        if (299 >= k0 && 299 < k1) model.sfr.st[26][7:0] <= 8'({$random(s)});
-        if (300 >= k0 && 300 < k1) model.sfr.st[27][7:0] <= 8'({$random(s)});
-        if (301 >= k0 && 301 < k1) model.sfr.st[28][7:0] <= 8'({$random(s)});
-        if (302 >= k0 && 302 < k1) model.sfr.st[29][7:0] <= 8'({$random(s)});
-        if (303 >= k0 && 303 < k1) model.sfr.st[30][7:0] <= 8'({$random(s)});
-        if (304 >= k0 && 304 < k1) model.sfr.st[31][7:0] <= 8'({$random(s)});
-        if (305 >= k0 && 305 < k1) model.sfr.st[32][7:0] <= 8'({$random(s)});
-        if (306 >= k0 && 306 < k1) model.sfr.st[33][7:0] <= 8'({$random(s)});
-        if (307 >= k0 && 307 < k1) model.sfr.st[34][7:0] <= 8'({$random(s)});
-        if (308 >= k0 && 308 < k1) model.sfr.st[35][7:0] <= 8'({$random(s)});
-        if (309 >= k0 && 309 < k1) model.sfr.st[36][7:0] <= 8'({$random(s)});
-        if (310 >= k0 && 310 < k1) model.sfr.st[37][7:0] <= 8'({$random(s)});
-        if (311 >= k0 && 311 < k1) model.sfr.st[38][7:0] <= 8'({$random(s)});
-        if (312 >= k0 && 312 < k1) model.sfr.st[39][7:0] <= 8'({$random(s)});
-        if (313 >= k0 && 313 < k1) model.sfr.st[40][7:0] <= 8'({$random(s)});
-        if (314 >= k0 && 314 < k1) model.sfr.st[41][7:0] <= 8'({$random(s)});
-        if (315 >= k0 && 315 < k1) model.sfr.st[42][7:0] <= 8'({$random(s)});
-        if (316 >= k0 && 316 < k1) model.sfr.st[43][7:0] <= 8'({$random(s)});
-        if (317 >= k0 && 317 < k1) model.sfr.st[44][7:0] <= 8'({$random(s)});
-        if (318 >= k0 && 318 < k1) model.sfr.st[45][7:0] <= 8'({$random(s)});
-        if (319 >= k0 && 319 < k1) model.sfr.st[46][7:0] <= 8'({$random(s)});
-        if (320 >= k0 && 320 < k1) model.sfr.st[47][7:0] <= 8'({$random(s)});
-        if (321 >= k0 && 321 < k1) model.sfr.st[48][7:0] <= 8'({$random(s)});
-        if (322 >= k0 && 322 < k1) model.sfr.st[49][7:0] <= 8'({$random(s)});
-        if (323 >= k0 && 323 < k1) model.sfr.st[50][7:0] <= 8'({$random(s)});
-        if (324 >= k0 && 324 < k1) model.sfr.st[51][7:0] <= 8'({$random(s)});
-        if (325 >= k0 && 325 < k1) model.sfr.st[52][7:0] <= 8'({$random(s)});
-        if (326 >= k0 && 326 < k1) model.sfr.st[53][7:0] <= 8'({$random(s)});
-        if (327 >= k0 && 327 < k1) model.sfr.st[54][7:0] <= 8'({$random(s)});
-        if (328 >= k0 && 328 < k1) model.sfr.st[55][7:0] <= 8'({$random(s)});
-        if (329 >= k0 && 329 < k1) model.sfr.st[56][7:0] <= 8'({$random(s)});
-        if (330 >= k0 && 330 < k1) model.sfr.st[57][7:0] <= 8'({$random(s)});
-        if (331 >= k0 && 331 < k1) model.sfr.st[58][7:0] <= 8'({$random(s)});
-        if (332 >= k0 && 332 < k1) model.sfr.st[59][7:4] <= 4'({$random(s)});
-        if (333 >= k0 && 333 < k1) model.sfr.st[60][7:0] <= 8'({$random(s)});
-        if (334 >= k0 && 334 < k1) model.sfr.st[61][7:0] <= 8'({$random(s)});
-        if (335 >= k0 && 335 < k1) model.sfr.st[62][7:0] <= 8'({$random(s)});
-        if (336 >= k0 && 336 < k1) model.sfr.st[63][7:0] <= 8'({$random(s)});
-        if (337 >= k0 && 337 < k1) model.sfr.st[64][1:1] <= 1'({$random(s)});
-        if (338 >= k0 && 338 < k1) model.sfr.st[64][3:3] <= 1'({$random(s)});
-        if (339 >= k0 && 339 < k1) model.sfr.st[64][5:5] <= 1'({$random(s)});
-        if (340 >= k0 && 340 < k1) model.sfr.st[64][7:7] <= 1'({$random(s)});
-        if (341 >= k0 && 341 < k1) model.sfr.st[65][7:0] <= 8'({$random(s)});
-        if (342 >= k0 && 342 < k1) model.sfr.st[66][7:0] <= 8'({$random(s)});
-        if (343 >= k0 && 343 < k1) model.sfr.st[67][7:0] <= 8'({$random(s)});
-        if (344 >= k0 && 344 < k1) model.sfr.st[68][3:3] <= 1'({$random(s)});
-        if (345 >= k0 && 345 < k1) model.sfr.st[69][3:3] <= 1'({$random(s)});
-        if (346 >= k0 && 346 < k1) model.sfr.st[70][3:3] <= 1'({$random(s)});
-        if (347 >= k0 && 347 < k1) model.sfr.st[71][7:0] <= 8'({$random(s)});
-        if (348 >= k0 && 348 < k1) model.sfr.st[72][7:0] <= 8'({$random(s)});
-        if (349 >= k0 && 349 < k1) model.sfr.st[73][7:0] <= 8'({$random(s)});
-        if (350 >= k0 && 350 < k1) model.sfr.st[74][7:0] <= 8'({$random(s)});
-        if (351 >= k0 && 351 < k1) model.sfr.st[75][7:0] <= 8'({$random(s)});
-        if (352 >= k0 && 352 < k1) model.sfr.st[76][3:3] <= 1'({$random(s)});
-        if (353 >= k0 && 353 < k1) model.sfr.st[76][7:7] <= 1'({$random(s)});
-        if (354 >= k0 && 354 < k1) model.sfr.st[77][3:0] <= 4'({$random(s)});
-        if (355 >= k0 && 355 < k1) model.sfr.st[77][7:7] <= 1'({$random(s)});
-        if (356 >= k0 && 356 < k1) model.sfr.st[78][3:0] <= 4'({$random(s)});
-        if (357 >= k0 && 357 < k1) model.sfr.st[78][7:7] <= 1'({$random(s)});
-        if (358 >= k0 && 358 < k1) model.sfr.st[79][7:0] <= 8'({$random(s)});
-        if (359 >= k0 && 359 < k1) model.sfr.st[80][7:0] <= 8'({$random(s)});
-        if (360 >= k0 && 360 < k1) model.sfr.st[81][7:0] <= 8'({$random(s)});
-        if (361 >= k0 && 361 < k1) model.sfr.st[82][7:0] <= 8'({$random(s)});
-        if (362 >= k0 && 362 < k1) model.sfr.st[83][7:0] <= 8'({$random(s)});
-        if (363 >= k0 && 363 < k1) model.sfr.st[84][7:0] <= 8'({$random(s)});
-        if (364 >= k0 && 364 < k1) model.sfr.st[85][7:0] <= 8'({$random(s)});
-        if (365 >= k0 && 365 < k1) model.sfr.st[86][7:0] <= 8'({$random(s)});
-        if (366 >= k0 && 366 < k1) model.sfr.st[87][7:0] <= 8'({$random(s)});
-        if (367 >= k0 && 367 < k1) model.sfr.st[88][7:0] <= 8'({$random(s)});
-        if (368 >= k0 && 368 < k1) model.sfr.st[89][7:0] <= 8'({$random(s)});
-        if (369 >= k0 && 369 < k1) model.sfr.st[90][7:0] <= 8'({$random(s)});
-        if (370 >= k0 && 370 < k1) model.sfr.st[91][7:0] <= 8'({$random(s)});
-        if (371 >= k0 && 371 < k1) model.sfr.st[92][7:0] <= 8'({$random(s)});
-        if (372 >= k0 && 372 < k1) model.sfr.st[93][7:0] <= 8'({$random(s)});
-        if (373 >= k0 && 373 < k1) model.sfr.st[94][7:0] <= 8'({$random(s)});
-        if (374 >= k0 && 374 < k1) model.sfr.st[95][7:0] <= 8'({$random(s)});
-        if (375 >= k0 && 375 < k1) model.sfr.st[96][7:0] <= 8'({$random(s)});
-        if (376 >= k0 && 376 < k1) model.sfr.st[97][7:0] <= 8'({$random(s)});
-        if (377 >= k0 && 377 < k1) model.sfr.st[98][7:0] <= 8'({$random(s)});
-        if (378 >= k0 && 378 < k1) model.sfr.st[99][7:0] <= 8'({$random(s)});
-        if (379 >= k0 && 379 < k1) model.sfr.st[100][7:0] <= 8'({$random(s)});
-        if (380 >= k0 && 380 < k1) model.sfr.st[101][3:3] <= 1'({$random(s)});
-        if (381 >= k0 && 381 < k1) model.sfr.st[102][3:3] <= 1'({$random(s)});
-        if (382 >= k0 && 382 < k1) model.sfr.st[103][7:0] <= 8'({$random(s)});
-        if (383 >= k0 && 383 < k1) model.sfr.st[104][1:1] <= 1'({$random(s)});
-        if (384 >= k0 && 384 < k1) model.sfr.st[105][7:4] <= 4'({$random(s)});
-        if (385 >= k0 && 385 < k1) model.sfr.st[107][7:0] <= 8'({$random(s)});
-        if (386 >= k0 && 386 < k1) model.sfr.st[108][3:3] <= 1'({$random(s)});
-        if (387 >= k0 && 387 < k1) model.sfr.st[108][5:5] <= 1'({$random(s)});
-        if (388 >= k0 && 388 < k1) model.sfr.st[109][3:0] <= 4'({$random(s)});
-        if (389 >= k0 && 389 < k1) model.sfr.st[110][3:1] <= 3'({$random(s)});
-        if (390 >= k0 && 390 < k1) model.sfr.st[111][7:0] <= 8'({$random(s)});
-        if (391 >= k0 && 391 < k1) model.sfr.st[112][7:0] <= 8'({$random(s)});
-        if (392 >= k0 && 392 < k1) model.sfr.st[113][7:0] <= 8'({$random(s)});
-        if (393 >= k0 && 393 < k1) model.sfr.st[114][7:0] <= 8'({$random(s)});
-        if (394 >= k0 && 394 < k1) model.sfr.st[115][7:0] <= 8'({$random(s)});
-        if (395 >= k0 && 395 < k1) model.sfr.st[116][7:0] <= 8'({$random(s)});
-        if (396 >= k0 && 396 < k1) model.sfr.st[117][3:3] <= 1'({$random(s)});
-        if (397 >= k0 && 397 < k1) model.sfr.st[118][3:3] <= 1'({$random(s)});
-        if (398 >= k0 && 398 < k1) model.sfr.st[119][7:0] <= 8'({$random(s)});
-        if (399 >= k0 && 399 < k1) model.sfr.st[120][1:1] <= 1'({$random(s)});
-        if (400 >= k0 && 400 < k1) model.sfr.st[121][7:4] <= 4'({$random(s)});
-        if (401 >= k0 && 401 < k1) model.sfr.st[123][7:0] <= 8'({$random(s)});
-        if (402 >= k0 && 402 < k1) model.sfr.st[124][3:3] <= 1'({$random(s)});
-        if (403 >= k0 && 403 < k1) model.sfr.st[124][5:5] <= 1'({$random(s)});
-        if (404 >= k0 && 404 < k1) model.sfr.st[125][3:0] <= 4'({$random(s)});
-        if (405 >= k0 && 405 < k1) model.sfr.st[126][3:1] <= 3'({$random(s)});
-        if (406 >= k0 && 406 < k1) model.sfr.st[127][7:0] <= 8'({$random(s)});
-        if (407 >= k0 && 407 < k1) model.sfr.st[128][7:0] <= 8'({$random(s)});
-        if (408 >= k0 && 408 < k1) model.sfr.st[129][7:0] <= 8'({$random(s)});
-        if (409 >= k0 && 409 < k1) model.sfr.st[130][7:0] <= 8'({$random(s)});
-        if (410 >= k0 && 410 < k1) model.sfr.st[131][7:0] <= 8'({$random(s)});
-        if (411 >= k0 && 411 < k1) model.sfr.st[132][7:0] <= 8'({$random(s)});
-        if (412 >= k0 && 412 < k1) model.sfr.st[133][7:0] <= 8'({$random(s)});
-        if (413 >= k0 && 413 < k1) model.sfr.st[134][7:0] <= 8'({$random(s)});
-        if (414 >= k0 && 414 < k1) model.sfr.st[135][7:0] <= 8'({$random(s)});
-        if (415 >= k0 && 415 < k1) model.sfr.st[136][7:0] <= 8'({$random(s)});
-        if (416 >= k0 && 416 < k1) model.sfr.st[137][7:0] <= 8'({$random(s)});
-        if (417 >= k0 && 417 < k1) model.sfr.st[138][7:0] <= 8'({$random(s)});
-        if (418 >= k0 && 418 < k1) model.sfr.st[139][7:0] <= 8'({$random(s)});
-        if (419 >= k0 && 419 < k1) model.sfr.st[140][7:0] <= 8'({$random(s)});
-        if (420 >= k0 && 420 < k1) model.sfr.st[141][7:0] <= 8'({$random(s)});
-        if (421 >= k0 && 421 < k1) model.sfr.st[142][7:0] <= 8'({$random(s)});
-        if (422 >= k0 && 422 < k1) model.sfr.st[143][7:0] <= 8'({$random(s)});
-        if (423 >= k0 && 423 < k1) model.sfr.st[144][7:0] <= 8'({$random(s)});
-        if (424 >= k0 && 424 < k1) model.sfr.st[145][7:0] <= 8'({$random(s)});
-        if (425 >= k0 && 425 < k1) model.sfr.st[146][7:0] <= 8'({$random(s)});
-        if (426 >= k0 && 426 < k1) model.sfr.st[147][7:0] <= 8'({$random(s)});
-        if (427 >= k0 && 427 < k1) model.sfr.st[148][3:3] <= 1'({$random(s)});
-        if (428 >= k0 && 428 < k1) model.sfr.st[149][3:3] <= 1'({$random(s)});
-        if (429 >= k0 && 429 < k1) model.sfr.st[150][3:3] <= 1'({$random(s)});
-        if (430 >= k0 && 430 < k1) model.sfr.st[151][7:0] <= 8'({$random(s)});
-        if (431 >= k0 && 431 < k1) model.sfr.st[152][7:0] <= 8'({$random(s)});
-        if (432 >= k0 && 432 < k1) model.sfr.st[153][7:0] <= 8'({$random(s)});
-        if (433 >= k0 && 433 < k1) model.sfr.st[154][7:0] <= 8'({$random(s)});
-        if (434 >= k0 && 434 < k1) model.sfr.st[155][7:0] <= 8'({$random(s)});
-        if (435 >= k0 && 435 < k1) model.sfr.st[156][3:3] <= 1'({$random(s)});
-        if (436 >= k0 && 436 < k1) model.sfr.st[156][7:7] <= 1'({$random(s)});
-        if (437 >= k0 && 437 < k1) model.sfr.st[157][3:0] <= 4'({$random(s)});
-        if (438 >= k0 && 438 < k1) model.sfr.st[157][7:7] <= 1'({$random(s)});
-        if (439 >= k0 && 439 < k1) model.sfr.st[158][3:0] <= 4'({$random(s)});
-        if (440 >= k0 && 440 < k1) model.sfr.st[158][7:7] <= 1'({$random(s)});
-        if (441 >= k0 && 441 < k1) model.sfr.st[159][7:0] <= 8'({$random(s)});
-        if (442 >= k0 && 442 < k1) model.sfr.st[160][3:2] <= 2'({$random(s)});
-        if (443 >= k0 && 443 < k1) model.sfr.st[160][7:6] <= 2'({$random(s)});
-        if (444 >= k0 && 444 < k1) model.sfr.st[161][7:0] <= 8'({$random(s)});
-        if (445 >= k0 && 445 < k1) model.sfr.st[162][3:2] <= 2'({$random(s)});
-        if (446 >= k0 && 446 < k1) model.sfr.st[162][7:6] <= 2'({$random(s)});
-        if (447 >= k0 && 447 < k1) model.sfr.st[163][7:0] <= 8'({$random(s)});
-        if (448 >= k0 && 448 < k1) model.sfr.st[164][7:0] <= 8'({$random(s)});
-        if (449 >= k0 && 449 < k1) model.sfr.st[165][7:0] <= 8'({$random(s)});
-        if (450 >= k0 && 450 < k1) model.sfr.st[166][7:0] <= 8'({$random(s)});
-        if (451 >= k0 && 451 < k1) model.sfr.st[167][7:0] <= 8'({$random(s)});
-        if (452 >= k0 && 452 < k1) model.sfr.st[168][7:0] <= 8'({$random(s)});
-        if (453 >= k0 && 453 < k1) model.sfr.st[169][7:0] <= 8'({$random(s)});
-        if (454 >= k0 && 454 < k1) model.sfr.st[170][7:0] <= 8'({$random(s)});
-        if (455 >= k0 && 455 < k1) model.sfr.st[171][7:0] <= 8'({$random(s)});
-        if (456 >= k0 && 456 < k1) model.sfr.st[172][3:3] <= 1'({$random(s)});
-        if (457 >= k0 && 457 < k1) model.sfr.st[172][5:5] <= 1'({$random(s)});
-        if (458 >= k0 && 458 < k1) model.sfr.st[172][7:7] <= 1'({$random(s)});
-        if (459 >= k0 && 459 < k1) model.sfr.st[173][3:0] <= 4'({$random(s)});
-        if (460 >= k0 && 460 < k1) model.sfr.st[173][5:5] <= 1'({$random(s)});
-        if (461 >= k0 && 461 < k1) model.sfr.st[173][7:7] <= 1'({$random(s)});
-        if (462 >= k0 && 462 < k1) model.sfr.st[174][7:0] <= 8'({$random(s)});
-        if (463 >= k0 && 463 < k1) model.sfr.st[175][7:0] <= 8'({$random(s)});
-        if (464 >= k0 && 464 < k1) model.sfr.st[176][7:0] <= 8'({$random(s)});
-        if (465 >= k0 && 465 < k1) model.sfr.st[177][7:0] <= 8'({$random(s)});
-        if (466 >= k0 && 466 < k1) model.sfr.st[178][7:0] <= 8'({$random(s)});
-        if (467 >= k0 && 467 < k1) model.sfr.st[179][7:0] <= 8'({$random(s)});
-        if (468 >= k0 && 468 < k1) model.sfr.st[180][7:0] <= 8'({$random(s)});
-        if (469 >= k0 && 469 < k1) model.sfr.st[181][7:0] <= 8'({$random(s)});
-        if (470 >= k0 && 470 < k1) model.sfr.st[182][7:0] <= 8'({$random(s)});
-        if (471 >= k0 && 471 < k1) model.sfr.st[183][7:0] <= 8'({$random(s)});
-        if (472 >= k0 && 472 < k1) model.sfr.st[184][7:0] <= 8'({$random(s)});
-        if (473 >= k0 && 473 < k1) model.sfr.st[185][7:0] <= 8'({$random(s)});
-        if (474 >= k0 && 474 < k1) model.sfr.st[186][7:0] <= 8'({$random(s)});
-        if (475 >= k0 && 475 < k1) model.sfr.st[187][7:0] <= 8'({$random(s)});
-        if (476 >= k0 && 476 < k1) model.sfr.st[188][7:0] <= 8'({$random(s)});
-        if (477 >= k0 && 477 < k1) model.sfr.st[189][7:0] <= 8'({$random(s)});
-        if (478 >= k0 && 478 < k1) model.sfr.st[190][7:0] <= 8'({$random(s)});
-        if (479 >= k0 && 479 < k1) model.sfr.st[191][7:0] <= 8'({$random(s)});
-        if (480 >= k0 && 480 < k1) model.sfr.st[192][7:0] <= 8'({$random(s)});
-        if (481 >= k0 && 481 < k1) model.sfr.st[193][7:0] <= 8'({$random(s)});
-        if (482 >= k0 && 482 < k1) model.sfr.st[194][7:0] <= 8'({$random(s)});
-        if (483 >= k0 && 483 < k1) model.sfr.st[195][7:0] <= 8'({$random(s)});
-        if (484 >= k0 && 484 < k1) model.sfr.st[196][7:0] <= 8'({$random(s)});
-        if (485 >= k0 && 485 < k1) model.sfr.st[197][7:0] <= 8'({$random(s)});
-        if (486 >= k0 && 486 < k1) model.sfr.st[198][7:0] <= 8'({$random(s)});
-        if (487 >= k0 && 487 < k1) model.sfr.st[199][7:0] <= 8'({$random(s)});
-        if (488 >= k0 && 488 < k1) model.sfr.st[200][7:0] <= 8'({$random(s)});
-        if (489 >= k0 && 489 < k1) model.sfr.st[201][7:0] <= 8'({$random(s)});
-        if (490 >= k0 && 490 < k1) model.sfr.st[202][7:0] <= 8'({$random(s)});
-        if (491 >= k0 && 491 < k1) model.sfr.st[203][7:0] <= 8'({$random(s)});
-        if (492 >= k0 && 492 < k1) model.sfr.st[204][7:0] <= 8'({$random(s)});
-        if (493 >= k0 && 493 < k1) model.sfr.st[205][7:0] <= 8'({$random(s)});
-        if (494 >= k0 && 494 < k1) model.sfr.st[206][7:0] <= 8'({$random(s)});
-        if (495 >= k0 && 495 < k1) model.sfr.st[207][7:0] <= 8'({$random(s)});
-        if (496 >= k0 && 496 < k1) model.sfr.st[208][7:0] <= 8'({$random(s)});
-        if (497 >= k0 && 497 < k1) model.sfr.st[209][7:0] <= 8'({$random(s)});
-        if (498 >= k0 && 498 < k1) model.sfr.st[210][7:0] <= 8'({$random(s)});
-        if (499 >= k0 && 499 < k1) model.sfr.st[211][7:0] <= 8'({$random(s)});
-        if (500 >= k0 && 500 < k1) model.sfr.st[212][7:0] <= 8'({$random(s)});
-        if (501 >= k0 && 501 < k1) model.sfr.st[213][7:0] <= 8'({$random(s)});
-        if (502 >= k0 && 502 < k1) model.sfr.st[214][7:0] <= 8'({$random(s)});
-        if (503 >= k0 && 503 < k1) model.sfr.st[215][7:0] <= 8'({$random(s)});
-        if (504 >= k0 && 504 < k1) model.sfr.st[216][7:0] <= 8'({$random(s)});
-        if (505 >= k0 && 505 < k1) model.sfr.st[217][7:0] <= 8'({$random(s)});
-        if (506 >= k0 && 506 < k1) model.sfr.st[218][7:0] <= 8'({$random(s)});
-        if (507 >= k0 && 507 < k1) model.sfr.st[219][7:0] <= 8'({$random(s)});
-        if (508 >= k0 && 508 < k1) model.sfr.st[220][7:0] <= 8'({$random(s)});
-        if (509 >= k0 && 509 < k1) model.sfr.st[221][7:0] <= 8'({$random(s)});
-        if (510 >= k0 && 510 < k1) model.sfr.st[222][7:0] <= 8'({$random(s)});
-        if (511 >= k0 && 511 < k1) model.sfr.st[223][7:0] <= 8'({$random(s)});
-        if (512 >= k0 && 512 < k1) model.sfr.st[224][7:0] <= 8'({$random(s)});
-        if (513 >= k0 && 513 < k1) model.sfr.st[225][7:0] <= 8'({$random(s)});
-        if (514 >= k0 && 514 < k1) model.sfr.st[226][7:0] <= 8'({$random(s)});
-        if (515 >= k0 && 515 < k1) model.sfr.st[227][7:0] <= 8'({$random(s)});
-        if (516 >= k0 && 516 < k1) model.sfr.st[228][7:0] <= 8'({$random(s)});
-        if (517 >= k0 && 517 < k1) model.sfr.st[229][7:0] <= 8'({$random(s)});
-        if (518 >= k0 && 518 < k1) model.sfr.st[230][7:0] <= 8'({$random(s)});
-        if (519 >= k0 && 519 < k1) model.sfr.st[231][7:0] <= 8'({$random(s)});
-        if (520 >= k0 && 520 < k1) model.sfr.st[232][7:0] <= 8'({$random(s)});
-        if (521 >= k0 && 521 < k1) model.sfr.st[233][7:0] <= 8'({$random(s)});
-        if (522 >= k0 && 522 < k1) model.sfr.st[234][7:0] <= 8'({$random(s)});
-        if (523 >= k0 && 523 < k1) model.sfr.st[235][7:0] <= 8'({$random(s)});
-        if (524 >= k0 && 524 < k1) model.sfr.st[236][5:0] <= 6'({$random(s)});
-        if (525 >= k0 && 525 < k1) model.sfr.st[236][7:7] <= 1'({$random(s)});
-        if (526 >= k0 && 526 < k1) model.sfr.st[237][7:0] <= 8'({$random(s)});
-        if (527 >= k0 && 527 < k1) model.sfr.st[238][7:0] <= 8'({$random(s)});
-        if (528 >= k0 && 528 < k1) model.sfr.st[239][7:0] <= 8'({$random(s)});
-        if (529 >= k0 && 529 < k1) model.sfr.st[240][7:0] <= 8'({$random(s)});
-        if (530 >= k0 && 530 < k1) model.sfr.st[241][7:0] <= 8'({$random(s)});
-        if (531 >= k0 && 531 < k1) model.sfr.st[242][7:0] <= 8'({$random(s)});
-        if (532 >= k0 && 532 < k1) model.sfr.st[243][7:0] <= 8'({$random(s)});
-        if (533 >= k0 && 533 < k1) model.sfr.st[244][7:0] <= 8'({$random(s)});
-        if (534 >= k0 && 534 < k1) model.sfr.st[245][7:0] <= 8'({$random(s)});
-        if (535 >= k0 && 535 < k1) model.sfr.st[246][7:0] <= 8'({$random(s)});
-        if (536 >= k0 && 536 < k1) model.sfr.st[247][7:0] <= 8'({$random(s)});
-        if (537 >= k0 && 537 < k1) model.sfr.st[248][7:0] <= 8'({$random(s)});
-        if (538 >= k0 && 538 < k1) model.sfr.st[249][7:0] <= 8'({$random(s)});
-        if (539 >= k0 && 539 < k1) model.sfr.st[250][7:0] <= 8'({$random(s)});
-        if (540 >= k0 && 540 < k1) model.sfr.st[251][7:0] <= 8'({$random(s)});
-        if (541 >= k0 && 541 < k1) model.sfr.st[252][7:0] <= 8'({$random(s)});
-        if (542 >= k0 && 542 < k1) model.sfr.st[253][7:0] <= 8'({$random(s)});
-        if (543 >= k0 && 543 < k1) model.sfr.st[254][7:0] <= 8'({$random(s)});
-        if (544 >= k0 && 544 < k1) model.sfr.st[255][7:0] <= 8'({$random(s)});
-        if (545 >= k0 && 545 < k1) model.sfr.pins[31:27] <= 5'({$random(s)});
-        if (546 >= k0 && 546 < k1) model.sfr.pins[25:23] <= 3'({$random(s)});
-        if (547 >= k0 && 547 < k1) model.sfr.pins[19:19] <= 1'({$random(s)});
-        if (548 >= k0 && 548 < k1) model.sfr.pins[16:16] <= 1'({$random(s)});
-        if (549 >= k0 && 549 < k1) model.sfr.pins[10:8] <= 3'({$random(s)});
-        if (550 >= k0 && 550 < k1) model.sfr.prc[7:7] <= 1'({$random(s)});
-        if (551 >= k0 && 551 < k1) model.sfr.prc[5:4] <= 2'({$random(s)});
-        if (552 >= k0 && 552 < k1) model.sfr.timer.tmc0[1:1] <= 1'({$random(s)});
-        if (553 >= k0 && 553 < k1) model.sfr.timer.tmc1[5:0] <= 6'({$random(s)});
-        if (554 >= k0 && 554 < k1) model.sfr.ser1.tio <= 1'({$random(s)});
-        if (555 >= k0 && 555 < k1) model.sfr.ser1.sck <= 1'({$random(s)});
-        if (556 >= k0 && 556 < k1) model.sfr.ser1.rsck <= 1'({$random(s)});
+        if (246 >= k0 && 246 < k1) model.sfr.p0_oe <= type(model.sfr.p0_oe)'(8'({$random(s)}));
+        if (247 >= k0 && 247 < k1) model.sfr.p1_oe <= type(model.sfr.p1_oe)'(8'({$random(s)}));
+        if (248 >= k0 && 248 < k1) model.sfr.p2_oe <= type(model.sfr.p2_oe)'(8'({$random(s)}));
+        if (249 >= k0 && 249 < k1) model.sfr.pfs <= type(model.sfr.pfs)'(7'({$random(s)}));
+        if (250 >= k0 && 250 < k1) model.sfr.pin_r <= type(model.sfr.pin_r)'(26'({$random(s)}));
+        if (251 >= k0 && 251 < k1) model.sfr.pin_s <= type(model.sfr.pin_s)'(26'({$random(s)}));
+        if (252 >= k0 && 252 < k1) model.sfr.poll_p14 <= type(model.sfr.poll_p14)'(1'({$random(s)}));
+        if (253 >= k0 && 253 < k1) model.sfr.rd_data <= type(model.sfr.rd_data)'(16'({$random(s)}));
+        if (254 >= k0 && 254 < k1) model.sfr.rsck0_oe <= type(model.sfr.rsck0_oe)'(1'({$random(s)}));
+        if (255 >= k0 && 255 < k1) model.sfr.ser0.ct_s <= type(model.sfr.ser0.ct_s)'(2'({$random(s)}));
+        if (256 >= k0 && 256 < k1) model.sfr.ser0.per <= type(model.sfr.ser0.per)'(18'({$random(s)}));
+        if (257 >= k0 && 257 < k1) model.sfr.ser0.rx_s <= type(model.sfr.ser0.rx_s)'(2'({$random(s)}));
+        if (258 >= k0 && 258 < k1) model.sfr.ser1.ct_s <= type(model.sfr.ser1.ct_s)'(2'({$random(s)}));
+        if (259 >= k0 && 259 < k1) model.sfr.ser1.per <= type(model.sfr.ser1.per)'(18'({$random(s)}));
+        if (260 >= k0 && 260 < k1) model.sfr.ser1.rx_s <= type(model.sfr.ser1.rx_s)'(2'({$random(s)}));
+        if (261 >= k0 && 261 < k1) model.sfr.tp_b <= type(model.sfr.tp_b)'(1'({$random(s)}));
+        if (262 >= k0 && 262 < k1) model.sfr.wo_b <= type(model.sfr.wo_b)'(8'({$random(s)}));
+        if (263 >= k0 && 263 < k1) model.sfr.ww_b <= type(model.sfr.ww_b)'(1'({$random(s)}));
+        if (264 >= k0 && 264 < k1) model.state_n <= type(model.state_n)'(6'({$random(s)}));
+        if (265 >= k0 && 265 < k1) model.useq.cnt <= type(model.useq.cnt)'(9'({$random(s)}));
+        if (266 >= k0 && 266 < k1) model.useq.d1_b <= type(model.useq.d1_b)'(12'({$random(s)}));
+        if (267 >= k0 && 267 < k1) model.useq.dc_b <= type(model.useq.dc_b)'(1'({$random(s)}));
+        if (268 >= k0 && 268 < k1) model.useq.dr_b <= type(model.useq.dr_b)'(12'({$random(s)}));
+        if (269 >= k0 && 269 < k1) model.useq.ecc_b <= type(model.useq.ecc_b)'(1'({$random(s)}));
+        if (270 >= k0 && 270 < k1) model.useq.ech_b <= type(model.useq.ech_b)'(12'({$random(s)}));
+        if (271 >= k0 && 271 < k1) model.useq.ecr_b <= type(model.useq.ecr_b)'(1'({$random(s)}));
+        if (272 >= k0 && 272 < k1) model.useq.ex_b <= type(model.useq.ex_b)'(1'({$random(s)}));
+        if (273 >= k0 && 273 < k1) model.useq.ig_b <= type(model.useq.ig_b)'(1'({$random(s)}));
+        if (274 >= k0 && 274 < k1) model.useq.il_b <= type(model.useq.il_b)'(8'({$random(s)}));
+        if (275 >= k0 && 275 < k1) model.useq.len_b <= type(model.useq.len_b)'(3'({$random(s)}));
+        if (276 >= k0 && 276 < k1) model.useq.retr <= type(model.useq.retr)'(12'({$random(s)}));
+        if (277 >= k0 && 277 < k1) model.useq.sg_b <= type(model.useq.sg_b)'(1'({$random(s)}));
+        if (278 >= k0 && 278 < k1) model.useq.sp_b <= type(model.useq.sp_b)'(1'({$random(s)}));
+        if (279 >= k0 && 279 < k1) model.useq.w_b <= type(model.useq.w_b)'(1'({$random(s)}));
+        if (280 >= k0 && 280 < k1) model.useq.wk_b <= type(model.useq.wk_b)'(1'({$random(s)}));
+        if (281 >= k0 && 281 < k1) model.sfr.st[2][6:0] <= 7'({$random(s)});
+        if (282 >= k0 && 282 < k1) model.sfr.st[3][7:0] <= 8'({$random(s)});
+        if (283 >= k0 && 283 < k1) model.sfr.st[4][7:0] <= 8'({$random(s)});
+        if (284 >= k0 && 284 < k1) model.sfr.st[5][7:0] <= 8'({$random(s)});
+        if (285 >= k0 && 285 < k1) model.sfr.st[6][7:0] <= 8'({$random(s)});
+        if (286 >= k0 && 286 < k1) model.sfr.st[7][7:0] <= 8'({$random(s)});
+        if (287 >= k0 && 287 < k1) model.sfr.st[8][3:0] <= 4'({$random(s)});
+        if (288 >= k0 && 288 < k1) model.sfr.st[9][3:0] <= 4'({$random(s)});
+        if (289 >= k0 && 289 < k1) model.sfr.st[10][2:0] <= 3'({$random(s)});
+        if (290 >= k0 && 290 < k1) model.sfr.st[11][7:0] <= 8'({$random(s)});
+        if (291 >= k0 && 291 < k1) model.sfr.st[12][7:0] <= 8'({$random(s)});
+        if (292 >= k0 && 292 < k1) model.sfr.st[13][7:0] <= 8'({$random(s)});
+        if (293 >= k0 && 293 < k1) model.sfr.st[14][7:0] <= 8'({$random(s)});
+        if (294 >= k0 && 294 < k1) model.sfr.st[15][7:0] <= 8'({$random(s)});
+        if (295 >= k0 && 295 < k1) model.sfr.st[18][0:0] <= 1'({$random(s)});
+        if (296 >= k0 && 296 < k1) model.sfr.st[18][3:3] <= 1'({$random(s)});
+        if (297 >= k0 && 297 < k1) model.sfr.st[19][7:0] <= 8'({$random(s)});
+        if (298 >= k0 && 298 < k1) model.sfr.st[20][7:0] <= 8'({$random(s)});
+        if (299 >= k0 && 299 < k1) model.sfr.st[21][7:0] <= 8'({$random(s)});
+        if (300 >= k0 && 300 < k1) model.sfr.st[22][7:0] <= 8'({$random(s)});
+        if (301 >= k0 && 301 < k1) model.sfr.st[23][7:0] <= 8'({$random(s)});
+        if (302 >= k0 && 302 < k1) model.sfr.st[24][7:0] <= 8'({$random(s)});
+        if (303 >= k0 && 303 < k1) model.sfr.st[25][7:0] <= 8'({$random(s)});
+        if (304 >= k0 && 304 < k1) model.sfr.st[26][7:0] <= 8'({$random(s)});
+        if (305 >= k0 && 305 < k1) model.sfr.st[27][7:0] <= 8'({$random(s)});
+        if (306 >= k0 && 306 < k1) model.sfr.st[28][7:0] <= 8'({$random(s)});
+        if (307 >= k0 && 307 < k1) model.sfr.st[29][7:0] <= 8'({$random(s)});
+        if (308 >= k0 && 308 < k1) model.sfr.st[30][7:0] <= 8'({$random(s)});
+        if (309 >= k0 && 309 < k1) model.sfr.st[31][7:0] <= 8'({$random(s)});
+        if (310 >= k0 && 310 < k1) model.sfr.st[32][7:0] <= 8'({$random(s)});
+        if (311 >= k0 && 311 < k1) model.sfr.st[33][7:0] <= 8'({$random(s)});
+        if (312 >= k0 && 312 < k1) model.sfr.st[34][7:0] <= 8'({$random(s)});
+        if (313 >= k0 && 313 < k1) model.sfr.st[35][7:0] <= 8'({$random(s)});
+        if (314 >= k0 && 314 < k1) model.sfr.st[36][7:0] <= 8'({$random(s)});
+        if (315 >= k0 && 315 < k1) model.sfr.st[37][7:0] <= 8'({$random(s)});
+        if (316 >= k0 && 316 < k1) model.sfr.st[38][7:0] <= 8'({$random(s)});
+        if (317 >= k0 && 317 < k1) model.sfr.st[39][7:0] <= 8'({$random(s)});
+        if (318 >= k0 && 318 < k1) model.sfr.st[40][7:0] <= 8'({$random(s)});
+        if (319 >= k0 && 319 < k1) model.sfr.st[41][7:0] <= 8'({$random(s)});
+        if (320 >= k0 && 320 < k1) model.sfr.st[42][7:0] <= 8'({$random(s)});
+        if (321 >= k0 && 321 < k1) model.sfr.st[43][7:0] <= 8'({$random(s)});
+        if (322 >= k0 && 322 < k1) model.sfr.st[44][7:0] <= 8'({$random(s)});
+        if (323 >= k0 && 323 < k1) model.sfr.st[45][7:0] <= 8'({$random(s)});
+        if (324 >= k0 && 324 < k1) model.sfr.st[46][7:0] <= 8'({$random(s)});
+        if (325 >= k0 && 325 < k1) model.sfr.st[47][7:0] <= 8'({$random(s)});
+        if (326 >= k0 && 326 < k1) model.sfr.st[48][7:0] <= 8'({$random(s)});
+        if (327 >= k0 && 327 < k1) model.sfr.st[49][7:0] <= 8'({$random(s)});
+        if (328 >= k0 && 328 < k1) model.sfr.st[50][7:0] <= 8'({$random(s)});
+        if (329 >= k0 && 329 < k1) model.sfr.st[51][7:0] <= 8'({$random(s)});
+        if (330 >= k0 && 330 < k1) model.sfr.st[52][7:0] <= 8'({$random(s)});
+        if (331 >= k0 && 331 < k1) model.sfr.st[53][7:0] <= 8'({$random(s)});
+        if (332 >= k0 && 332 < k1) model.sfr.st[54][7:0] <= 8'({$random(s)});
+        if (333 >= k0 && 333 < k1) model.sfr.st[55][7:0] <= 8'({$random(s)});
+        if (334 >= k0 && 334 < k1) model.sfr.st[56][7:0] <= 8'({$random(s)});
+        if (335 >= k0 && 335 < k1) model.sfr.st[57][7:0] <= 8'({$random(s)});
+        if (336 >= k0 && 336 < k1) model.sfr.st[58][7:0] <= 8'({$random(s)});
+        if (337 >= k0 && 337 < k1) model.sfr.st[59][7:4] <= 4'({$random(s)});
+        if (338 >= k0 && 338 < k1) model.sfr.st[60][7:0] <= 8'({$random(s)});
+        if (339 >= k0 && 339 < k1) model.sfr.st[61][7:0] <= 8'({$random(s)});
+        if (340 >= k0 && 340 < k1) model.sfr.st[62][7:0] <= 8'({$random(s)});
+        if (341 >= k0 && 341 < k1) model.sfr.st[63][7:0] <= 8'({$random(s)});
+        if (342 >= k0 && 342 < k1) model.sfr.st[64][1:1] <= 1'({$random(s)});
+        if (343 >= k0 && 343 < k1) model.sfr.st[64][3:3] <= 1'({$random(s)});
+        if (344 >= k0 && 344 < k1) model.sfr.st[64][5:5] <= 1'({$random(s)});
+        if (345 >= k0 && 345 < k1) model.sfr.st[64][7:7] <= 1'({$random(s)});
+        if (346 >= k0 && 346 < k1) model.sfr.st[65][7:0] <= 8'({$random(s)});
+        if (347 >= k0 && 347 < k1) model.sfr.st[66][7:0] <= 8'({$random(s)});
+        if (348 >= k0 && 348 < k1) model.sfr.st[67][7:0] <= 8'({$random(s)});
+        if (349 >= k0 && 349 < k1) model.sfr.st[68][3:3] <= 1'({$random(s)});
+        if (350 >= k0 && 350 < k1) model.sfr.st[69][3:3] <= 1'({$random(s)});
+        if (351 >= k0 && 351 < k1) model.sfr.st[70][3:3] <= 1'({$random(s)});
+        if (352 >= k0 && 352 < k1) model.sfr.st[71][7:0] <= 8'({$random(s)});
+        if (353 >= k0 && 353 < k1) model.sfr.st[72][7:0] <= 8'({$random(s)});
+        if (354 >= k0 && 354 < k1) model.sfr.st[73][7:0] <= 8'({$random(s)});
+        if (355 >= k0 && 355 < k1) model.sfr.st[74][7:0] <= 8'({$random(s)});
+        if (356 >= k0 && 356 < k1) model.sfr.st[75][7:0] <= 8'({$random(s)});
+        if (357 >= k0 && 357 < k1) model.sfr.st[76][3:3] <= 1'({$random(s)});
+        if (358 >= k0 && 358 < k1) model.sfr.st[76][7:7] <= 1'({$random(s)});
+        if (359 >= k0 && 359 < k1) model.sfr.st[77][3:0] <= 4'({$random(s)});
+        if (360 >= k0 && 360 < k1) model.sfr.st[77][7:7] <= 1'({$random(s)});
+        if (361 >= k0 && 361 < k1) model.sfr.st[78][3:0] <= 4'({$random(s)});
+        if (362 >= k0 && 362 < k1) model.sfr.st[78][7:7] <= 1'({$random(s)});
+        if (363 >= k0 && 363 < k1) model.sfr.st[79][7:0] <= 8'({$random(s)});
+        if (364 >= k0 && 364 < k1) model.sfr.st[80][7:0] <= 8'({$random(s)});
+        if (365 >= k0 && 365 < k1) model.sfr.st[81][7:0] <= 8'({$random(s)});
+        if (366 >= k0 && 366 < k1) model.sfr.st[82][7:0] <= 8'({$random(s)});
+        if (367 >= k0 && 367 < k1) model.sfr.st[83][7:0] <= 8'({$random(s)});
+        if (368 >= k0 && 368 < k1) model.sfr.st[84][7:0] <= 8'({$random(s)});
+        if (369 >= k0 && 369 < k1) model.sfr.st[85][7:0] <= 8'({$random(s)});
+        if (370 >= k0 && 370 < k1) model.sfr.st[86][7:0] <= 8'({$random(s)});
+        if (371 >= k0 && 371 < k1) model.sfr.st[87][7:0] <= 8'({$random(s)});
+        if (372 >= k0 && 372 < k1) model.sfr.st[88][7:0] <= 8'({$random(s)});
+        if (373 >= k0 && 373 < k1) model.sfr.st[89][7:0] <= 8'({$random(s)});
+        if (374 >= k0 && 374 < k1) model.sfr.st[90][7:0] <= 8'({$random(s)});
+        if (375 >= k0 && 375 < k1) model.sfr.st[91][7:0] <= 8'({$random(s)});
+        if (376 >= k0 && 376 < k1) model.sfr.st[92][7:0] <= 8'({$random(s)});
+        if (377 >= k0 && 377 < k1) model.sfr.st[93][7:0] <= 8'({$random(s)});
+        if (378 >= k0 && 378 < k1) model.sfr.st[94][7:0] <= 8'({$random(s)});
+        if (379 >= k0 && 379 < k1) model.sfr.st[95][7:0] <= 8'({$random(s)});
+        if (380 >= k0 && 380 < k1) model.sfr.st[96][7:0] <= 8'({$random(s)});
+        if (381 >= k0 && 381 < k1) model.sfr.st[97][7:0] <= 8'({$random(s)});
+        if (382 >= k0 && 382 < k1) model.sfr.st[98][7:0] <= 8'({$random(s)});
+        if (383 >= k0 && 383 < k1) model.sfr.st[99][7:0] <= 8'({$random(s)});
+        if (384 >= k0 && 384 < k1) model.sfr.st[100][7:0] <= 8'({$random(s)});
+        if (385 >= k0 && 385 < k1) model.sfr.st[101][3:3] <= 1'({$random(s)});
+        if (386 >= k0 && 386 < k1) model.sfr.st[102][3:3] <= 1'({$random(s)});
+        if (387 >= k0 && 387 < k1) model.sfr.st[103][7:0] <= 8'({$random(s)});
+        if (388 >= k0 && 388 < k1) model.sfr.st[104][1:1] <= 1'({$random(s)});
+        if (389 >= k0 && 389 < k1) model.sfr.st[105][7:4] <= 4'({$random(s)});
+        if (390 >= k0 && 390 < k1) model.sfr.st[107][7:0] <= 8'({$random(s)});
+        if (391 >= k0 && 391 < k1) model.sfr.st[108][3:3] <= 1'({$random(s)});
+        if (392 >= k0 && 392 < k1) model.sfr.st[108][5:5] <= 1'({$random(s)});
+        if (393 >= k0 && 393 < k1) model.sfr.st[109][3:0] <= 4'({$random(s)});
+        if (394 >= k0 && 394 < k1) model.sfr.st[110][3:1] <= 3'({$random(s)});
+        if (395 >= k0 && 395 < k1) model.sfr.st[111][7:0] <= 8'({$random(s)});
+        if (396 >= k0 && 396 < k1) model.sfr.st[112][7:0] <= 8'({$random(s)});
+        if (397 >= k0 && 397 < k1) model.sfr.st[113][7:0] <= 8'({$random(s)});
+        if (398 >= k0 && 398 < k1) model.sfr.st[114][7:0] <= 8'({$random(s)});
+        if (399 >= k0 && 399 < k1) model.sfr.st[115][7:0] <= 8'({$random(s)});
+        if (400 >= k0 && 400 < k1) model.sfr.st[116][7:0] <= 8'({$random(s)});
+        if (401 >= k0 && 401 < k1) model.sfr.st[117][3:3] <= 1'({$random(s)});
+        if (402 >= k0 && 402 < k1) model.sfr.st[118][3:3] <= 1'({$random(s)});
+        if (403 >= k0 && 403 < k1) model.sfr.st[119][7:0] <= 8'({$random(s)});
+        if (404 >= k0 && 404 < k1) model.sfr.st[120][1:1] <= 1'({$random(s)});
+        if (405 >= k0 && 405 < k1) model.sfr.st[121][7:4] <= 4'({$random(s)});
+        if (406 >= k0 && 406 < k1) model.sfr.st[123][7:0] <= 8'({$random(s)});
+        if (407 >= k0 && 407 < k1) model.sfr.st[124][3:3] <= 1'({$random(s)});
+        if (408 >= k0 && 408 < k1) model.sfr.st[124][5:5] <= 1'({$random(s)});
+        if (409 >= k0 && 409 < k1) model.sfr.st[125][3:0] <= 4'({$random(s)});
+        if (410 >= k0 && 410 < k1) model.sfr.st[126][3:1] <= 3'({$random(s)});
+        if (411 >= k0 && 411 < k1) model.sfr.st[127][7:0] <= 8'({$random(s)});
+        if (412 >= k0 && 412 < k1) model.sfr.st[128][7:0] <= 8'({$random(s)});
+        if (413 >= k0 && 413 < k1) model.sfr.st[129][7:0] <= 8'({$random(s)});
+        if (414 >= k0 && 414 < k1) model.sfr.st[130][7:0] <= 8'({$random(s)});
+        if (415 >= k0 && 415 < k1) model.sfr.st[131][7:0] <= 8'({$random(s)});
+        if (416 >= k0 && 416 < k1) model.sfr.st[132][7:0] <= 8'({$random(s)});
+        if (417 >= k0 && 417 < k1) model.sfr.st[133][7:0] <= 8'({$random(s)});
+        if (418 >= k0 && 418 < k1) model.sfr.st[134][7:0] <= 8'({$random(s)});
+        if (419 >= k0 && 419 < k1) model.sfr.st[135][7:0] <= 8'({$random(s)});
+        if (420 >= k0 && 420 < k1) model.sfr.st[136][7:0] <= 8'({$random(s)});
+        if (421 >= k0 && 421 < k1) model.sfr.st[137][7:0] <= 8'({$random(s)});
+        if (422 >= k0 && 422 < k1) model.sfr.st[138][7:0] <= 8'({$random(s)});
+        if (423 >= k0 && 423 < k1) model.sfr.st[139][7:0] <= 8'({$random(s)});
+        if (424 >= k0 && 424 < k1) model.sfr.st[140][7:0] <= 8'({$random(s)});
+        if (425 >= k0 && 425 < k1) model.sfr.st[141][7:0] <= 8'({$random(s)});
+        if (426 >= k0 && 426 < k1) model.sfr.st[142][7:0] <= 8'({$random(s)});
+        if (427 >= k0 && 427 < k1) model.sfr.st[143][7:0] <= 8'({$random(s)});
+        if (428 >= k0 && 428 < k1) model.sfr.st[144][7:0] <= 8'({$random(s)});
+        if (429 >= k0 && 429 < k1) model.sfr.st[145][7:0] <= 8'({$random(s)});
+        if (430 >= k0 && 430 < k1) model.sfr.st[146][7:0] <= 8'({$random(s)});
+        if (431 >= k0 && 431 < k1) model.sfr.st[147][7:0] <= 8'({$random(s)});
+        if (432 >= k0 && 432 < k1) model.sfr.st[148][3:3] <= 1'({$random(s)});
+        if (433 >= k0 && 433 < k1) model.sfr.st[149][3:3] <= 1'({$random(s)});
+        if (434 >= k0 && 434 < k1) model.sfr.st[150][3:3] <= 1'({$random(s)});
+        if (435 >= k0 && 435 < k1) model.sfr.st[151][7:0] <= 8'({$random(s)});
+        if (436 >= k0 && 436 < k1) model.sfr.st[152][7:0] <= 8'({$random(s)});
+        if (437 >= k0 && 437 < k1) model.sfr.st[153][7:0] <= 8'({$random(s)});
+        if (438 >= k0 && 438 < k1) model.sfr.st[154][7:0] <= 8'({$random(s)});
+        if (439 >= k0 && 439 < k1) model.sfr.st[155][7:0] <= 8'({$random(s)});
+        if (440 >= k0 && 440 < k1) model.sfr.st[156][3:3] <= 1'({$random(s)});
+        if (441 >= k0 && 441 < k1) model.sfr.st[156][7:7] <= 1'({$random(s)});
+        if (442 >= k0 && 442 < k1) model.sfr.st[157][3:0] <= 4'({$random(s)});
+        if (443 >= k0 && 443 < k1) model.sfr.st[157][7:7] <= 1'({$random(s)});
+        if (444 >= k0 && 444 < k1) model.sfr.st[158][3:0] <= 4'({$random(s)});
+        if (445 >= k0 && 445 < k1) model.sfr.st[158][7:7] <= 1'({$random(s)});
+        if (446 >= k0 && 446 < k1) model.sfr.st[159][7:0] <= 8'({$random(s)});
+        if (447 >= k0 && 447 < k1) model.sfr.st[160][3:2] <= 2'({$random(s)});
+        if (448 >= k0 && 448 < k1) model.sfr.st[160][7:6] <= 2'({$random(s)});
+        if (449 >= k0 && 449 < k1) model.sfr.st[161][7:0] <= 8'({$random(s)});
+        if (450 >= k0 && 450 < k1) model.sfr.st[162][3:2] <= 2'({$random(s)});
+        if (451 >= k0 && 451 < k1) model.sfr.st[162][7:6] <= 2'({$random(s)});
+        if (452 >= k0 && 452 < k1) model.sfr.st[163][7:0] <= 8'({$random(s)});
+        if (453 >= k0 && 453 < k1) model.sfr.st[164][7:0] <= 8'({$random(s)});
+        if (454 >= k0 && 454 < k1) model.sfr.st[165][7:0] <= 8'({$random(s)});
+        if (455 >= k0 && 455 < k1) model.sfr.st[166][7:0] <= 8'({$random(s)});
+        if (456 >= k0 && 456 < k1) model.sfr.st[167][7:0] <= 8'({$random(s)});
+        if (457 >= k0 && 457 < k1) model.sfr.st[168][7:0] <= 8'({$random(s)});
+        if (458 >= k0 && 458 < k1) model.sfr.st[169][7:0] <= 8'({$random(s)});
+        if (459 >= k0 && 459 < k1) model.sfr.st[170][7:0] <= 8'({$random(s)});
+        if (460 >= k0 && 460 < k1) model.sfr.st[171][7:0] <= 8'({$random(s)});
+        if (461 >= k0 && 461 < k1) model.sfr.st[172][3:3] <= 1'({$random(s)});
+        if (462 >= k0 && 462 < k1) model.sfr.st[172][5:5] <= 1'({$random(s)});
+        if (463 >= k0 && 463 < k1) model.sfr.st[172][7:7] <= 1'({$random(s)});
+        if (464 >= k0 && 464 < k1) model.sfr.st[173][3:0] <= 4'({$random(s)});
+        if (465 >= k0 && 465 < k1) model.sfr.st[173][5:5] <= 1'({$random(s)});
+        if (466 >= k0 && 466 < k1) model.sfr.st[173][7:7] <= 1'({$random(s)});
+        if (467 >= k0 && 467 < k1) model.sfr.st[174][7:0] <= 8'({$random(s)});
+        if (468 >= k0 && 468 < k1) model.sfr.st[175][7:0] <= 8'({$random(s)});
+        if (469 >= k0 && 469 < k1) model.sfr.st[176][7:0] <= 8'({$random(s)});
+        if (470 >= k0 && 470 < k1) model.sfr.st[177][7:0] <= 8'({$random(s)});
+        if (471 >= k0 && 471 < k1) model.sfr.st[178][7:0] <= 8'({$random(s)});
+        if (472 >= k0 && 472 < k1) model.sfr.st[179][7:0] <= 8'({$random(s)});
+        if (473 >= k0 && 473 < k1) model.sfr.st[180][7:0] <= 8'({$random(s)});
+        if (474 >= k0 && 474 < k1) model.sfr.st[181][7:0] <= 8'({$random(s)});
+        if (475 >= k0 && 475 < k1) model.sfr.st[182][7:0] <= 8'({$random(s)});
+        if (476 >= k0 && 476 < k1) model.sfr.st[183][7:0] <= 8'({$random(s)});
+        if (477 >= k0 && 477 < k1) model.sfr.st[184][7:0] <= 8'({$random(s)});
+        if (478 >= k0 && 478 < k1) model.sfr.st[185][7:0] <= 8'({$random(s)});
+        if (479 >= k0 && 479 < k1) model.sfr.st[186][7:0] <= 8'({$random(s)});
+        if (480 >= k0 && 480 < k1) model.sfr.st[187][7:0] <= 8'({$random(s)});
+        if (481 >= k0 && 481 < k1) model.sfr.st[188][7:0] <= 8'({$random(s)});
+        if (482 >= k0 && 482 < k1) model.sfr.st[189][7:0] <= 8'({$random(s)});
+        if (483 >= k0 && 483 < k1) model.sfr.st[190][7:0] <= 8'({$random(s)});
+        if (484 >= k0 && 484 < k1) model.sfr.st[191][7:0] <= 8'({$random(s)});
+        if (485 >= k0 && 485 < k1) model.sfr.st[192][7:0] <= 8'({$random(s)});
+        if (486 >= k0 && 486 < k1) model.sfr.st[193][7:0] <= 8'({$random(s)});
+        if (487 >= k0 && 487 < k1) model.sfr.st[194][7:0] <= 8'({$random(s)});
+        if (488 >= k0 && 488 < k1) model.sfr.st[195][7:0] <= 8'({$random(s)});
+        if (489 >= k0 && 489 < k1) model.sfr.st[196][7:0] <= 8'({$random(s)});
+        if (490 >= k0 && 490 < k1) model.sfr.st[197][7:0] <= 8'({$random(s)});
+        if (491 >= k0 && 491 < k1) model.sfr.st[198][7:0] <= 8'({$random(s)});
+        if (492 >= k0 && 492 < k1) model.sfr.st[199][7:0] <= 8'({$random(s)});
+        if (493 >= k0 && 493 < k1) model.sfr.st[200][7:0] <= 8'({$random(s)});
+        if (494 >= k0 && 494 < k1) model.sfr.st[201][7:0] <= 8'({$random(s)});
+        if (495 >= k0 && 495 < k1) model.sfr.st[202][7:0] <= 8'({$random(s)});
+        if (496 >= k0 && 496 < k1) model.sfr.st[203][7:0] <= 8'({$random(s)});
+        if (497 >= k0 && 497 < k1) model.sfr.st[204][7:0] <= 8'({$random(s)});
+        if (498 >= k0 && 498 < k1) model.sfr.st[205][7:0] <= 8'({$random(s)});
+        if (499 >= k0 && 499 < k1) model.sfr.st[206][7:0] <= 8'({$random(s)});
+        if (500 >= k0 && 500 < k1) model.sfr.st[207][7:0] <= 8'({$random(s)});
+        if (501 >= k0 && 501 < k1) model.sfr.st[208][7:0] <= 8'({$random(s)});
+        if (502 >= k0 && 502 < k1) model.sfr.st[209][7:0] <= 8'({$random(s)});
+        if (503 >= k0 && 503 < k1) model.sfr.st[210][7:0] <= 8'({$random(s)});
+        if (504 >= k0 && 504 < k1) model.sfr.st[211][7:0] <= 8'({$random(s)});
+        if (505 >= k0 && 505 < k1) model.sfr.st[212][7:0] <= 8'({$random(s)});
+        if (506 >= k0 && 506 < k1) model.sfr.st[213][7:0] <= 8'({$random(s)});
+        if (507 >= k0 && 507 < k1) model.sfr.st[214][7:0] <= 8'({$random(s)});
+        if (508 >= k0 && 508 < k1) model.sfr.st[215][7:0] <= 8'({$random(s)});
+        if (509 >= k0 && 509 < k1) model.sfr.st[216][7:0] <= 8'({$random(s)});
+        if (510 >= k0 && 510 < k1) model.sfr.st[217][7:0] <= 8'({$random(s)});
+        if (511 >= k0 && 511 < k1) model.sfr.st[218][7:0] <= 8'({$random(s)});
+        if (512 >= k0 && 512 < k1) model.sfr.st[219][7:0] <= 8'({$random(s)});
+        if (513 >= k0 && 513 < k1) model.sfr.st[220][7:0] <= 8'({$random(s)});
+        if (514 >= k0 && 514 < k1) model.sfr.st[221][7:0] <= 8'({$random(s)});
+        if (515 >= k0 && 515 < k1) model.sfr.st[222][7:0] <= 8'({$random(s)});
+        if (516 >= k0 && 516 < k1) model.sfr.st[223][7:0] <= 8'({$random(s)});
+        if (517 >= k0 && 517 < k1) model.sfr.st[224][7:0] <= 8'({$random(s)});
+        if (518 >= k0 && 518 < k1) model.sfr.st[225][7:0] <= 8'({$random(s)});
+        if (519 >= k0 && 519 < k1) model.sfr.st[226][7:0] <= 8'({$random(s)});
+        if (520 >= k0 && 520 < k1) model.sfr.st[227][7:0] <= 8'({$random(s)});
+        if (521 >= k0 && 521 < k1) model.sfr.st[228][7:0] <= 8'({$random(s)});
+        if (522 >= k0 && 522 < k1) model.sfr.st[229][7:0] <= 8'({$random(s)});
+        if (523 >= k0 && 523 < k1) model.sfr.st[230][7:0] <= 8'({$random(s)});
+        if (524 >= k0 && 524 < k1) model.sfr.st[231][7:0] <= 8'({$random(s)});
+        if (525 >= k0 && 525 < k1) model.sfr.st[232][7:0] <= 8'({$random(s)});
+        if (526 >= k0 && 526 < k1) model.sfr.st[233][7:0] <= 8'({$random(s)});
+        if (527 >= k0 && 527 < k1) model.sfr.st[234][7:0] <= 8'({$random(s)});
+        if (528 >= k0 && 528 < k1) model.sfr.st[235][7:0] <= 8'({$random(s)});
+        if (529 >= k0 && 529 < k1) model.sfr.st[236][5:0] <= 6'({$random(s)});
+        if (530 >= k0 && 530 < k1) model.sfr.st[236][7:7] <= 1'({$random(s)});
+        if (531 >= k0 && 531 < k1) model.sfr.st[237][7:0] <= 8'({$random(s)});
+        if (532 >= k0 && 532 < k1) model.sfr.st[238][7:0] <= 8'({$random(s)});
+        if (533 >= k0 && 533 < k1) model.sfr.st[239][7:0] <= 8'({$random(s)});
+        if (534 >= k0 && 534 < k1) model.sfr.st[240][7:0] <= 8'({$random(s)});
+        if (535 >= k0 && 535 < k1) model.sfr.st[241][7:0] <= 8'({$random(s)});
+        if (536 >= k0 && 536 < k1) model.sfr.st[242][7:0] <= 8'({$random(s)});
+        if (537 >= k0 && 537 < k1) model.sfr.st[243][7:0] <= 8'({$random(s)});
+        if (538 >= k0 && 538 < k1) model.sfr.st[244][7:0] <= 8'({$random(s)});
+        if (539 >= k0 && 539 < k1) model.sfr.st[245][7:0] <= 8'({$random(s)});
+        if (540 >= k0 && 540 < k1) model.sfr.st[246][7:0] <= 8'({$random(s)});
+        if (541 >= k0 && 541 < k1) model.sfr.st[247][7:0] <= 8'({$random(s)});
+        if (542 >= k0 && 542 < k1) model.sfr.st[248][7:0] <= 8'({$random(s)});
+        if (543 >= k0 && 543 < k1) model.sfr.st[249][7:0] <= 8'({$random(s)});
+        if (544 >= k0 && 544 < k1) model.sfr.st[250][7:0] <= 8'({$random(s)});
+        if (545 >= k0 && 545 < k1) model.sfr.st[251][7:0] <= 8'({$random(s)});
+        if (546 >= k0 && 546 < k1) model.sfr.st[252][7:0] <= 8'({$random(s)});
+        if (547 >= k0 && 547 < k1) model.sfr.st[253][7:0] <= 8'({$random(s)});
+        if (548 >= k0 && 548 < k1) model.sfr.st[254][7:0] <= 8'({$random(s)});
+        if (549 >= k0 && 549 < k1) model.sfr.st[255][7:0] <= 8'({$random(s)});
+        if (550 >= k0 && 550 < k1) model.sfr.pins[31:27] <= 5'({$random(s)});
+        if (551 >= k0 && 551 < k1) model.sfr.pins[25:23] <= 3'({$random(s)});
+        if (552 >= k0 && 552 < k1) model.sfr.pins[19:19] <= 1'({$random(s)});
+        if (553 >= k0 && 553 < k1) model.sfr.pins[16:16] <= 1'({$random(s)});
+        if (554 >= k0 && 554 < k1) model.sfr.pins[10:8] <= 3'({$random(s)});
+        if (555 >= k0 && 555 < k1) model.sfr.prc[7:7] <= 1'({$random(s)});
+        if (556 >= k0 && 556 < k1) model.sfr.prc[5:4] <= 2'({$random(s)});
+        if (557 >= k0 && 557 < k1) model.sfr.timer.tmc0[1:1] <= 1'({$random(s)});
+        if (558 >= k0 && 558 < k1) model.sfr.timer.tmc1[5:0] <= 6'({$random(s)});
+        if (559 >= k0 && 559 < k1) model.sfr.ser1.tio <= 1'({$random(s)});
+        if (560 >= k0 && 560 < k1) model.sfr.ser1.sck <= 1'({$random(s)});
+        if (561 >= k0 && 561 < k1) model.sfr.ser1.rsck <= 1'({$random(s)});
     endtask
     task automatic ss_env_save(input integer fd);
         $fdisplay(fd, "3 0 %0h", divider_count);

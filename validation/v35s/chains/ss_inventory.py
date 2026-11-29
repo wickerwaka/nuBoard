@@ -15,7 +15,7 @@ one <module> per parameterisation, with the instance tree in <cells>) twice: onc
   * every variable loaded by $readmemh/$readmemb and never written is a CONST memory (ROM);
   * blocking assignments in clocked blocks (to anything that is not an integer loop
     variable), non-blocking assignments outside clocked blocks, clocks other than
-    `posedge clock`, and variables written only by `initial` are reported as WARNINGS (they
+    `posedge clk`, and variables written only by `initial` are reported as WARNINGS (they
     are the shapes this method does not turn into inventory rows by itself; a non-loop
     blocking target IS added to the inventory, marked `blocking`).
 
@@ -505,7 +505,7 @@ class Design:
             parts.append("other: " + txt[:160])
         if not parts:
             parts.append("reset only")
-        extra = clocks - {"posedge clock"}
+        extra = clocks - {"posedge clk"}
         if extra:
             parts.append("CLOCK " + ",".join(sorted(extra)))
         if any(w.blocking for w in writes):

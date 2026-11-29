@@ -75,11 +75,17 @@ module v35_core2_tb
     // HLDRQ low): (F3b) every interrupt entry, BRK / RETI's bank switch among them, loads MD from
     // N/S, so a bench with N/S low left PSW bit 15 clear after CC / CD / CF where the board's
     // socket (N/S high) sets it
-    localparam logic [15:0] REST_LEVELS = 16'h1E1F;
+    // (the named input pins at those levels; READY and HLDRQ low, as P17 / P27 were with the port
+    // pins all low: READY is read only while PMC1 bit 7 selects it)
     v35_top dut (
-        .clock, .x_rise(1'b1), .x_fall(1'b0), .reset_n, .ready(1'b1), .data_in,
-        .input_levels(REST_LEVELS), .a0, .a19, .a18_ube, .mux_address, .data_out, .mreq_n, .mstb_n,
-        .iostb_n, .read_write, .refrq_n, .pins_in(24'd0), .pins(),
+        .clk(clock), .ce(1'b1), .reset_n, .data_in,
+        .ns(1'b1), .nmi(1'b1), .intp_n(3'b111), .int_req(1'b0), .dmarq(2'b00), .rxd(2'b11),
+        .cts_n(2'b11), .ready(1'b0), .hldrq(1'b0),
+        .a0, .a19, .a18_ube, .mux_address, .data_out, .mreq_n, .mstb_n,
+        .iostb_n, .read_write, .refrq_n, .intak_n(),
+        .p0_in(8'd0), .p1_in(8'd0), .p2_in(8'd0), .p0_out(), .p0_oe(), .p1_out(), .p1_oe(),
+        .p2_out(), .p2_oe(), .tout(), .sck0_n(), .dmaak_n(), .tc_n(), .hldak_n(), .txd(), .rsck0(),
+        .rsck0_oe(),
         // (work order 29) the load port idle: the table is preloaded below
         .tt_we(1'b0), .tt_a(8'd0), .tt_d(8'd0),
         // (work order 54) save state not used here
@@ -98,7 +104,7 @@ module v35_core2_tb
         end
     end
 
-    assign o_ce = dut.ce;
+    assign o_ce = dut.ce_tb;
     assign o_ce_mid = dut.ce_mid;
     assign o_t_start = dut.start;       // (MX0) a routine's entry word executes (MX0f: t_start is Q2's E pop)
     assign o_p_start = 1'b0;
