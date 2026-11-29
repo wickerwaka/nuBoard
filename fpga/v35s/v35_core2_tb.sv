@@ -84,7 +84,7 @@ module v35_core2_tb
         .a0, .a19, .a18_ube, .mux_address, .data_out, .mreq_n, .mstb_n,
         .iostb_n, .read_write, .refrq_n, .intak_n(),
         .p0_in(8'd0), .p1_in(8'd0), .p2_in(8'd0), .p0_out(), .p0_oe(), .p1_out(), .p1_oe(),
-        .p2_out(), .p2_oe(), .tout(), .sck0_n(), .dmaak_n(), .tc_n(), .hldak_n(), .txd(), .rsck0(),
+        .p2_out(), .p2_oe(), .tout(), .sck0_n(), .dmaak_n(), .tc_n(), .hldak_n(), .clkout(), .txd(), .rsck0(),
         .rsck0_oe(),
         // (work order 29) the load port idle: the table is preloaded below
         .tt_we(1'b0), .tt_a(8'd0), .tt_d(8'd0),

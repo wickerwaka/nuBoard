@@ -36,6 +36,7 @@ before any logic reads it. An output is a register or a gate of registers.
 | `dmaak_n` | out | 2 | /DMAAK0 (P21) / /DMAAK1 (P24); each 1 while PMC2 bit 1 / 4 does not select it |
 | `tc_n` | out | 2 | /TC0 (P22) / /TC1 (P25); each 1 while PMC2 bit 2 / 5 does not select it |
 | `hldak_n` | out | 1 | /HLDAK as P26 shows it; 1 while PMC2 bit 6 does not select it |
+| `clkout` | out | 1 | CLKOUT as P07 shows it; 1 while PMC0 bit 7 does not select it (CLKOUT's level in STOP). `p0_out[7]` / `p0_oe[7]` carry it as before |
 | `txd` | out | 2 | TxD0/1, always driven (idle high) |
 | `rsck0`, `rsck0_oe` | out | 1, 1 | the /CTS0 pin's output: channel 0's RSCK0 while `rsck0_oe` (its I/O interface mode); else the level last driven |
 | `tt_we`, `tt_a`, `tt_d` | in | 1, 8, 8 | the secure mode's translation table's load port (load it in reset) |

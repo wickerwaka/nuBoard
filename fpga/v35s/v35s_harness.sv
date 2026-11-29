@@ -232,7 +232,7 @@ module v35s_harness #(
         .p0_in(model_pins_in[7:0]), .p1_in(model_pins_in[15:8]), .p2_in(model_pins_in[23:16]),
         .p0_out(model_p0_out), .p0_oe(), .p1_out(model_p1_out), .p1_oe(),
         .p2_out(model_p2_out), .p2_oe(),
-        .tout(), .sck0_n(), .dmaak_n(), .tc_n(), .hldak_n(),
+        .tout(), .sck0_n(), .dmaak_n(), .tc_n(), .hldak_n(), .clkout(),
         .txd(model_txd), .rsck0(model_rsck0), .rsck0_oe(),
         .tt_we(model_tt_we),            // (work order 29) the translation table's load port
         .tt_a(model_tt_a),
@@ -1408,7 +1408,7 @@ module v35s_harness #(
         if (246 >= k0 && 246 < k1) model.sfr.p0_oe <= type(model.sfr.p0_oe)'(8'({$random(s)}));
         if (247 >= k0 && 247 < k1) model.sfr.p1_oe <= type(model.sfr.p1_oe)'(8'({$random(s)}));
         if (248 >= k0 && 248 < k1) model.sfr.p2_oe <= type(model.sfr.p2_oe)'(8'({$random(s)}));
-        if (249 >= k0 && 249 < k1) model.sfr.pfs <= type(model.sfr.pfs)'(7'({$random(s)}));
+        if (249 >= k0 && 249 < k1) model.sfr.pfs <= type(model.sfr.pfs)'(8'({$random(s)}));
         if (250 >= k0 && 250 < k1) model.sfr.pin_r <= type(model.sfr.pin_r)'(26'({$random(s)}));
         if (251 >= k0 && 251 < k1) model.sfr.pin_s <= type(model.sfr.pin_s)'(26'({$random(s)}));
         if (252 >= k0 && 252 < k1) model.sfr.poll_p14 <= type(model.sfr.poll_p14)'(1'({$random(s)}));

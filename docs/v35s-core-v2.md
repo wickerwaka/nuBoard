@@ -5071,3 +5071,8 @@ sessions, every program EQUAL):** measurement only. **The in-service round's lev
   land55, the intr, dma, periph, serial, onchip, ready and clkout gate logs identical to
   land54, save-state round trips 718 of 718. Efinity not re-run. Port budgets in
   test_v35_struct unchanged (only `clock` -> `clk` in the test). Synced to nuV35.
+
+- 2026-11-29, `clkout` added to v35_top (user's ruling; `rsck0`/`rsck0_oe` kept). It is
+  P07's CLKOUT while PMC0 bit 7 selects it and 1 otherwise, built as the other named
+  outputs are (one more select flop in v35_sfr, DERIVED; state map unchanged). Checked:
+  lint, unit tests, the clkout gate log identical; nuV35 30,385 pass. Synced to nuV35.

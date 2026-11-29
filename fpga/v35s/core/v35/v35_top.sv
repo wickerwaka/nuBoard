@@ -97,7 +97,8 @@ module v35_top
     // the output functions by name, each as its pin shows it (the same clock as p*_out); a
     // function on a port pin reads its inactive level (1) while its PMC bit does not select it:
     // tout P15 (PMC1 bit 5), sck0_n P16 (PMC1 bit 6), dmaak_n[0] P21 / [1] P24 (PMC2 bits 1, 4),
-    // tc_n[0] P22 / [1] P25 (PMC2 bits 2, 5), hldak_n P26 (PMC2 bit 6); txd: TxD0/1, always
+    // tc_n[0] P22 / [1] P25 (PMC2 bits 2, 5), hldak_n P26 (PMC2 bit 6), clkout P07 (PMC0 bit 7:
+    // 1 while not selected, CLKOUT's level in STOP); txd: TxD0/1, always
     // driven (idle high); rsck0: the /CTS0 pin's output, channel 0's RSCK0, driven while
     // rsck0_oe (its I/O interface mode), else the level last driven
     output wire        tout,
@@ -105,6 +106,7 @@ module v35_top
     output wire [1:0]  dmaak_n,
     output wire [1:0]  tc_n,
     output wire        hldak_n,
+    output wire        clkout,
     output wire [1:0]  txd,
     output wire        rsck0,
     output wire        rsck0_oe,
@@ -178,7 +180,7 @@ module v35_top
                  .int_req, .dmarq, .rxd, .cts_n, .ready, .hldrq, .flag_we, .flag_d, .poll_p14,
                  .ic_b, .intm, .ic_we, .ic_wd, .ic_if, .ispr, .int_on, .ms_b, .ms_clr,
                  .ce_a, .p0_in, .p1_in, .p2_in, .intak_n, .p0_out, .p0_oe, .p1_out, .p1_oe, .p2_out,
-                 .p2_oe, .tout, .sck0_n, .dmaak_n, .tc_n, .hldak_n, .txd, .rsck0, .rsck0_oe,
+                 .p2_oe, .tout, .sck0_n, .dmaak_n, .tc_n, .hldak_n, .clkout, .txd, .rsck0, .rsck0_oe,
                  .pf_set, .pf_pre,
                  .dm_take(take_d), .dm_tend, .dm_tlast, .dm_rs, .dm_smp, .dm_last, .dk(b_dk),
                  .dkt(b_dkt), .dm_v,

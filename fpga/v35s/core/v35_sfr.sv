@@ -100,6 +100,7 @@ module v35_sfr (
     output wire [1:0]  dmaak_n,
     output wire [1:0]  tc_n,
     output wire        hldak_n,
+    output wire        clkout,
     output wire [1:0]  txd,
     output wire        rsck0,
     output reg         rsck0_oe,
@@ -676,7 +677,8 @@ module v35_sfr (
     // 16'h0476 above: the bits a store can leave undriven); the bits `pd` drives constantly are
     // pins the CPU never drives (P10-P12, P20, P23, P27: enable 0, level 0), but for TxD0/1
     // (always driven)
-    reg  [6:0] pfs = 7'd0;      // the selects: PMC1 bits 5, 6 (TOUT, /SCK0), PMC2 bits 1, 2, 4, 5, 6
+    reg  [7:0] pfs = 8'd0;      // the selects: PMC1 bits 5, 6 (TOUT, /SCK0), PMC2 bits 1, 2, 4, 5, 6,
+                                // PMC0 bit 7 (CLKOUT)
     initial begin
         p0_oe = 8'd0;
         p1_oe = 8'd0;
@@ -689,7 +691,7 @@ module v35_sfr (
             p1_oe <= pd[15:8] & 8'hF8;
             p2_oe <= pd[23:16] & 8'h76;
             rsck0_oe <= pd[26];
-            pfs <= {opmc2[6:4], opmc2[2:1], opmc1[6:5]};
+            pfs <= {opmc0[7], opmc2[6:4], opmc2[2:1], opmc1[6:5]};
         end
     assign p0_out = pins[7:0];
     assign p1_out = pins[15:8];
@@ -701,6 +703,7 @@ module v35_sfr (
     assign dmaak_n = {pfs[4] ? pins[20] : 1'b1, pfs[2] ? pins[17] : 1'b1};
     assign tc_n = {pfs[5] ? pins[21] : 1'b1, pfs[3] ? pins[18] : 1'b1};
     assign hldak_n = pfs[6] ? pins[22] : 1'b1;
+    assign clkout = pfs[7] ? pins[7] : 1'b1;      // CLKOUT as P07 shows it (1 unselected: its stop level)
     // (F4d) bus hold's request: HLDRQ (P27) while PMC2 bit 7 selects it (f4_hold h_port: with
     // PMC2 0 HLDRQ is ignored); READY (P17) and PMC1 bit 7 (f4_rdy rd_off: with bit 7 0 no
     // extension)
