@@ -1,0 +1,59 @@
+{
+  "status": "pass",
+  "projects": {
+    "daughter-template": {
+      "connector_pads": 136,
+      "sideband_signals": 16,
+      "host_contacts_checked": 136,
+      "ground_contacts": 14,
+      "new_contacts_isolated": true,
+      "unconnected_items": 13,
+      "drc_warnings": 0
+    },
+    "68000": {
+      "connector_pads": 136,
+      "sideband_signals": 16,
+      "host_contacts_checked": 136,
+      "ground_contacts": 14,
+      "new_contacts_isolated": true,
+      "unconnected_items": 0,
+      "drc_warnings": 1
+    },
+    "68030": {
+      "connector_pads": 136,
+      "sideband_signals": 16,
+      "host_contacts_checked": 136,
+      "ground_contacts": 14,
+      "new_contacts_isolated": true,
+      "unconnected_items": 0,
+      "drc_warnings": 0
+    },
+    "z80": {
+      "connector_pads": 136,
+      "sideband_signals": 16,
+      "host_contacts_checked": 136,
+      "ground_contacts": 14,
+      "new_contacts_isolated": true,
+      "unconnected_items": 0,
+      "drc_warnings": 0
+    },
+    "v33": {
+      "connector_pads": 136,
+      "sideband_signals": 16,
+      "host_contacts_checked": 136,
+      "ground_contacts": 14,
+      "new_contacts_isolated": true,
+      "unconnected_items": 0,
+      "drc_warnings": 0
+    },
+    "v35s": {
+      "connector_pads": 136,
+      "sideband_signals": 16,
+      "host_contacts_checked": 136,
+      "ground_contacts": 14,
+      "new_contacts_isolated": true,
+      "unconnected_items": 0,
+      "drc_warnings": 0
+    }
+  }
+}

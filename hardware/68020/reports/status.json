@@ -1,0 +1,11 @@
+{
+  "status": "routed_design_bench_qualification_pending",
+  "dut": "MC68020RC16B",
+  "package": "PGA114 RC CASE 791-01 direct mount",
+  "direct_wiring_authorized": true,
+  "full_interface_connected": true,
+  "extra_buffers": false,
+  "electrical_high_margin_guaranteed": false,
+  "hardware_tested": false,
+  "validation_report": "verification.json"
+}

@@ -1,0 +1,5 @@
+References,Quantity,Value / part,Package,Notes
+U1,1,MC68000P,DIP-64 W22.86mm,Original DUT footprint unchanged
+J1,1,nuBoard mating contact set,nuMezzanine_4x34_P2.54mm,Match current host interface
+C1 C2,2,100nF ceramic >=50V,0805 SMD HandSolder,Local bypass; prefer X7R
+R1 R2,2,10k >=0.25W,0805 SMD HandSolder,Select 0805 parts meeting the power rating

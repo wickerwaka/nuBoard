@@ -1,0 +1,16 @@
+{
+  "retrieved": "2026-09-26",
+  "sources": {
+    "MC68020UM.pdf": "https://www.nxp.com/docs/en/data-sheet/MC68020UM.pdf",
+    "M68020UM-rev2.pdf": "https://www.nxp.com/docs/en/reference-manual/M68020UM.pdf",
+    "MC68020UMAD.pdf": "https://www.nxp.com/docs/en/reference-manual/MC68020UMAD.pdf",
+    "TI-SN74LVC8T245.pdf": "https://www.ti.com/lit/ds/symlink/sn74lvc8t245.pdf",
+    "TI-TXS0108E.pdf": "https://www.ti.com/lit/ds/symlink/txs0108e.pdf",
+    "TDK-C2012X5R1A476M125AC.pdf": "https://media.ret.hu/datasheet/C2012X5R1A476M125AC.pdf"
+  },
+  "additional_component_sources": {
+    "CC0805KRX7R9BB104": "https://www.yageogroup.com/download/specsheet/CC0805KRX7R9BB104",
+    "RC0805FR-0747KL": "https://www.yageogroup.com/component-documentation/download/specsheet/RC0805FR-0747KL"
+  },
+  "note": "TDK-authored characterization obtained from distributor mirror after direct manufacturer download failed; curves are typical reference data. See design-notes.md for revisions and limits."
+}

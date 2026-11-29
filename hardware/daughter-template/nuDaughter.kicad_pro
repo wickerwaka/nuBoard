@@ -526,7 +526,7 @@
       "netlist": "",
       "plot": "",
       "specctra_dsn": "",
-      "step": "",
+      "step": "nuDaughter.step",
       "vrml": ""
     },
     "page_layout_descr_file": ""
@@ -654,6 +654,13 @@
     "reuse_designators": true,
     "subpart_first_id": 65,
     "subpart_id_separator": 0,
+    "top_level_sheets": [
+      {
+        "filename": "nuDaughter.kicad_sch",
+        "name": "nuDaughter",
+        "uuid": "00000000-0000-0000-0000-000000000000"
+      }
+    ],
     "variants": []
   },
   "sheets": [

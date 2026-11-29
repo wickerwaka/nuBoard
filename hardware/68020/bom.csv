@@ -1,0 +1,6 @@
+References,Quantity,Value,Manufacturer,MPN,Footprint,Rating,Notes
+U1,1,MC68020RC16B,Motorola,MC68020RC16B,68020:CPGA-114_MC68020_RC,5V +/-5%; 8-16.67MHz,Direct mount PGA114; no socket qualified
+J1,1,nuMezzanine_4x34,,,nuBoard:nuMezzanine_4x34_P2.54mm,2.54mm 136 contacts,Use contacts mating with existing nuBoard host; preserve insertion orientation
+C1 C2 C3 C4 C5 C6 C7 C8 C9 C10,10,100nF,Yageo,CC0805KRX7R9BB104,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,50V X7R +/-10%,One per CPU VCC pin
+C11 C13 C15,3,47uF,TDK,C2012X5R1A476M125AC,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,10V X5R +/-20%,One per bulk site per user request; approximately 14uF each at 5V from reference curve; verify rail transients
+R1 R2 R3 R4,4,47k,Yageo,RC0805FR-0747KL,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,1% 0.125W,One shared unused-bit pull per partly used bank; all tied bits LOW when host drives

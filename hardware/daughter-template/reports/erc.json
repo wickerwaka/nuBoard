@@ -1,0 +1,1912 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-09-26T16:04:55",
+    "ignored_checks": [
+        {
+            "description": "Global label only appears once in the schematic",
+            "key": "single_global_label"
+        },
+        {
+            "description": "Four connection points are joined together",
+            "key": "four_way_junction"
+        },
+        {
+            "description": "SPICE model issue",
+            "key": "simulation_model_issue"
+        },
+        {
+            "description": "Assigned footprint doesn't match footprint filters",
+            "key": "footprint_filter"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning"
+    ],
+    "kicad_version": "10.0.6",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/b2666d17-35c4-4e2d-b22a-32a967ccaf09",
+            "violations": [
+                {
+                    "description": "Input Power pin not driven by any Output Power pins",
+                    "items": [
+                        {
+                            "description": "Symbol #PWR01 Pin 1 [Power input, Line]",
+                            "pos": {
+                                "x": 0.9652,
+                                "y": 0.5842
+                            },
+                            "uuid": "e3c095dd-be74-4e3a-b245-1dfe54bd0019"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "power_pin_not_driven"
+                },
+                {
+                    "description": "Pin not connected",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 1 [VCC_TL, Power output, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.2413
+                            },
+                            "uuid": "57a54b9e-435b-4d4e-88e5-75b33931e473"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_connected"
+                },
+                {
+                    "description": "Pin not connected",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 103 [VCC_BL, Power output, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.2667
+                            },
+                            "uuid": "ba837045-f8e5-404d-9180-2d0d244e8c0d"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_connected"
+                },
+                {
+                    "description": "Pin not connected",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 69 [VCC_BR, Power output, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.2921
+                            },
+                            "uuid": "cc609f14-420a-4dbc-8ea3-2f15e6e657b3"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_connected"
+                },
+                {
+                    "description": "Pin not connected",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 35 [VCC_TR, Power output, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.3175
+                            },
+                            "uuid": "f75e3dc6-4790-4aea-94a8-63953faac908"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_connected"
+                },
+                {
+                    "description": "Pin not connected",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 34 [3V3_SELECT, Input, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.381
+                            },
+                            "uuid": "af138b4f-4302-4be5-ad7d-5ee9b85e076b"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_connected"
+                },
+                {
+                    "description": "Input pin not driven by any Output pins",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 34 [3V3_SELECT, Input, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.381
+                            },
+                            "uuid": "af138b4f-4302-4be5-ad7d-5ee9b85e076b"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_driven"
+                },
+                {
+                    "description": "Pin not connected",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 68 [5V_SELECT, Input, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.4064
+                            },
+                            "uuid": "8e3ca40a-ec51-4639-8794-b28a77324f2a"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_connected"
+                },
+                {
+                    "description": "Input pin not driven by any Output pins",
+                    "items": [
+                        {
+                            "description": "Symbol J1 Pin 68 [5V_SELECT, Input, Line]",
+                            "pos": {
+                                "x": 1.0414,
+                                "y": 0.4064
+                            },
+                            "uuid": "8e3ca40a-ec51-4639-8794-b28a77324f2a"
+                        }
+                    ],
+                    "severity": "error",
+                    "type": "pin_not_driven"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'TCLK'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.2413
+                            },
+                            "uuid": "e23f8b75-ea82-40e3-bb5b-78d7401cce2b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T00'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.2921
+                            },
+                            "uuid": "266e1062-0a5e-4909-a4ca-03153222534d"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T01'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.3175
+                            },
+                            "uuid": "eb3567e4-3c29-49e3-9a38-d565f5090f39"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T02'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.3429
+                            },
+                            "uuid": "d64d3e1c-e2dd-4759-b737-33cd0b358249"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T03'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.3683
+                            },
+                            "uuid": "d93b6768-408a-4a5a-aa88-f56f083053bd"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T04'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.3937
+                            },
+                            "uuid": "515fab06-048d-44d1-aebd-cc5bb4defa53"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T05'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.4191
+                            },
+                            "uuid": "d590bbda-0f9f-4eae-b2dd-58d75c1ed56b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T06'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.4445
+                            },
+                            "uuid": "5d69a3e3-2210-4184-9134-cb434869d0c3"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T07'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.4699
+                            },
+                            "uuid": "94435307-1be3-4a2f-80b5-e9a27943ba61"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T10'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.5207
+                            },
+                            "uuid": "41fd7945-cde4-4cc4-8f47-87b04a9e85d7"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T11'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.5461
+                            },
+                            "uuid": "89dbcb32-b8fc-46bb-87ec-d170a7854606"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T12'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.5715
+                            },
+                            "uuid": "76545b67-a1ad-460b-87be-251fc2002d4d"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T13'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.5969
+                            },
+                            "uuid": "95cadafe-1e58-43fa-a4f4-b7243c8ff27a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T14'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.6223
+                            },
+                            "uuid": "9df38c2d-b574-4daf-95b0-7072aa3ea545"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T15'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.6477
+                            },
+                            "uuid": "7c714d73-6511-4c53-bf55-0b2f78b8ae08"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T16'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.6731
+                            },
+                            "uuid": "09787e18-a871-4627-b95b-07fd1afd5a3b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T17'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.6985
+                            },
+                            "uuid": "b8ba1922-a164-4310-85ec-886e84ca8c46"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T20'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.7493
+                            },
+                            "uuid": "837b4f1a-22f8-4787-bb56-72318c9c96b6"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T21'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.7747
+                            },
+                            "uuid": "6ceafe46-cd4c-4436-a43c-c50fdbb7a37e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T22'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.8001
+                            },
+                            "uuid": "a55184e4-6086-44fc-8e00-deb8caa34186"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T23'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.8255
+                            },
+                            "uuid": "fb68ec89-8e6b-42d4-9e69-2b044a7c8357"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T24'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.8509
+                            },
+                            "uuid": "36948444-ced5-4f54-9365-e5c4cba153c6"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T25'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.8763
+                            },
+                            "uuid": "5ba3b5db-dd4f-4ca4-8ab4-0317ea700736"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T26'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.9017
+                            },
+                            "uuid": "c245fb47-b1ea-4520-b5cf-a4bccc14eac0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'T27'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.9271
+                            },
+                            "uuid": "44b76e6c-b8c5-467d-8d82-1c124aaba520"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'TX0'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.9525
+                            },
+                            "uuid": "b9051b8d-c3cc-4dd4-a182-2ac3efbbbe53"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'TX1'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 0.9779
+                            },
+                            "uuid": "0d4b0afe-a395-4e80-a921-5ff2444b909e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'TX2'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.0033
+                            },
+                            "uuid": "8534a838-9e27-4e3e-8f72-ad5fa67c28e5"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'TX3'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.0287
+                            },
+                            "uuid": "7da5dbeb-c2de-439c-8ad5-027cbaafd22b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'LCLK'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.1557
+                            },
+                            "uuid": "f7c61e38-f8a0-4eef-b664-c8ea9e2e1f9e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L00'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.2065
+                            },
+                            "uuid": "52f7c09d-9372-4ec1-8f8d-20086cb60e03"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L01'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.2319
+                            },
+                            "uuid": "c78224ce-fbbc-46e2-8c65-32eb31f4183b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L02'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.2573
+                            },
+                            "uuid": "0220ea82-e202-451f-aa51-2becdf0abbb8"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L03'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.2827
+                            },
+                            "uuid": "61e09c0b-bf39-4943-94ef-adbb0b4e2def"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L04'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.3081
+                            },
+                            "uuid": "f78e6d6d-ec91-4685-951a-1a5a93551303"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L05'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.3335
+                            },
+                            "uuid": "37708470-9e93-4588-bacd-2259a1cdac52"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L06'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.3589
+                            },
+                            "uuid": "ff52d399-27c5-4957-bb54-2a5a90b1b5ea"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L07'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.3843
+                            },
+                            "uuid": "d61bfaf0-1bed-40e6-b099-360bb0ceab0f"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L10'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.4351
+                            },
+                            "uuid": "2707bb70-0675-4df7-b53a-6cbf33766ff5"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L11'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.4605
+                            },
+                            "uuid": "7654639e-9121-4b6f-868f-c072780411b4"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L12'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.4859
+                            },
+                            "uuid": "e3d4820a-10d3-467b-b230-77261566579d"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L13'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.5113
+                            },
+                            "uuid": "5cc21c20-84ac-4bd4-aa94-14fdc41e9515"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L14'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.5367
+                            },
+                            "uuid": "576bf125-87a7-4e3b-944d-54581a8c4b7c"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L15'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.5621
+                            },
+                            "uuid": "76888640-90e3-4153-9833-7c2a14570e89"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L16'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.5875
+                            },
+                            "uuid": "3d329bdb-a2ce-4c08-a505-df6ac824c858"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L17'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.6129
+                            },
+                            "uuid": "a1d8090a-dba1-4e0f-9373-37df63fe64e7"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L20'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.6637
+                            },
+                            "uuid": "e724d2ea-6f1a-4639-a162-ebd8d9542dac"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L21'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.6891
+                            },
+                            "uuid": "40fd2c4b-bfe6-47e7-9f46-d453cc69182f"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L22'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.7145
+                            },
+                            "uuid": "a4cc4d8d-d65c-425b-9595-98edeb5a4bba"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L23'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.7399
+                            },
+                            "uuid": "e8b623ce-b200-405d-8cc0-0e1f8f6a889b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L24'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.7653
+                            },
+                            "uuid": "bb6fa4de-634a-4204-929c-dce8286578f0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L25'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.7907
+                            },
+                            "uuid": "15ca055b-f94f-4ff3-837f-5f8397f48589"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L26'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.8161
+                            },
+                            "uuid": "3b28e8c6-00c4-4683-80d3-8d314e85a5cf"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'L27'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.8415
+                            },
+                            "uuid": "16363511-fcae-4202-82b6-5bc6b0fd0478"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'LX0'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.8669
+                            },
+                            "uuid": "f53b9067-000a-4dc2-b0a5-689633bc61bc"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'LX1'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.8923
+                            },
+                            "uuid": "d17b31e5-6910-4397-8027-ad851d67e7d3"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'LX2'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.9177
+                            },
+                            "uuid": "199f8fa7-8d2e-4d86-b08e-9b3247f191fe"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'LX3'",
+                            "pos": {
+                                "x": 0.3683,
+                                "y": 1.9431
+                            },
+                            "uuid": "0b687d48-a8eb-4f38-8b57-bd0395d7b8cf"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'BCLK'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.2413
+                            },
+                            "uuid": "dc0d4eaf-cbc8-4176-9795-e8ec35d79b0f"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B00'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.2921
+                            },
+                            "uuid": "13855f0a-5617-40c7-a7d3-336cdf1e75e4"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B01'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.3175
+                            },
+                            "uuid": "3f4f6781-ac37-4cc9-9c85-03710a9d90f1"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B02'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.3429
+                            },
+                            "uuid": "a8242f66-453e-4fee-b901-b81335dad53d"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B03'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.3683
+                            },
+                            "uuid": "a86739e3-9c35-4289-a9fb-448bfa021492"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B04'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.3937
+                            },
+                            "uuid": "5977560f-c590-4fb7-9875-14d1e46e436c"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B05'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.4191
+                            },
+                            "uuid": "d17936cd-eca9-4bc0-962c-189365c7e2a9"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B06'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.4445
+                            },
+                            "uuid": "812fd286-7a30-492c-b190-e9443e905d5e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B07'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.4699
+                            },
+                            "uuid": "1bc94181-b50c-4bd3-88c2-6114a3b4e860"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B10'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.5207
+                            },
+                            "uuid": "d26e4cab-7f2e-4e0a-a802-bb2d91298604"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B11'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.5461
+                            },
+                            "uuid": "f1303cc5-dd26-4db0-8804-845a0d0ae71e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B12'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.5715
+                            },
+                            "uuid": "19f0aabd-d1e5-4911-8d70-758c1476f058"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B13'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.5969
+                            },
+                            "uuid": "0939e58e-1a09-45b7-a2b9-b5c39e05ace8"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B14'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.6223
+                            },
+                            "uuid": "9aeb2d09-e1a6-470f-aaf6-ead36a169f68"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B15'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.6477
+                            },
+                            "uuid": "02184cc7-46e4-4696-a442-9eaa3331750b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B16'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.6731
+                            },
+                            "uuid": "6d79eafa-3d56-4a45-be01-5cad921160e6"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B17'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.6985
+                            },
+                            "uuid": "e4f2d2c2-0068-4350-91b1-9dd4ab575f9e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B20'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.7493
+                            },
+                            "uuid": "60ebe4e0-68a4-47b4-83c1-7674bf9fa7f6"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B21'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.7747
+                            },
+                            "uuid": "08fcc2b2-492f-4f53-8092-3f8b118c4f92"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B22'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.8001
+                            },
+                            "uuid": "1d95553d-eb4f-4117-b464-88f7e8594051"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B23'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.8255
+                            },
+                            "uuid": "1ecaa85b-8951-49c6-a59f-24752589feb7"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B24'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.8509
+                            },
+                            "uuid": "fab1b326-3c90-4f40-b06c-b8330d6d548d"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B25'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.8763
+                            },
+                            "uuid": "2a397015-b9b5-4ffc-b363-c5afa4062ab3"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B26'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.9017
+                            },
+                            "uuid": "19a399e0-467f-4e0b-bd34-628d5b96ff74"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'B27'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.9271
+                            },
+                            "uuid": "26997f25-ba39-4f1b-a5fc-d824280ca30a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'BX0'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.9525
+                            },
+                            "uuid": "8920d56f-f741-41b2-b967-baae1af98c8a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'BX1'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 0.9779
+                            },
+                            "uuid": "51ab3f87-0ad5-42df-9707-3552262e5135"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'BX2'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.0033
+                            },
+                            "uuid": "2613f6ff-6057-4eec-900e-139c39f29e7a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'BX3'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.0287
+                            },
+                            "uuid": "e2a59594-e9bc-4c49-8131-e8267c4fbe9c"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'RCLK'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.1557
+                            },
+                            "uuid": "f85487c1-2328-4a2b-a53a-c6c639fd664b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R00'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.2065
+                            },
+                            "uuid": "589e9ddd-bd50-470e-872f-34ceb1aef9e6"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R01'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.2319
+                            },
+                            "uuid": "81b157f7-e7d1-495c-b8a6-bd8368234c0b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R02'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.2573
+                            },
+                            "uuid": "9d8d7e33-972a-44b0-9a7a-fa8e10be36e9"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R03'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.2827
+                            },
+                            "uuid": "9b8f8ba0-a2e7-4c89-9980-d52985516896"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R04'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.3081
+                            },
+                            "uuid": "69b64c93-5c02-4eea-a213-789c9ee2cab1"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R05'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.3335
+                            },
+                            "uuid": "e2dd0d87-3361-4607-9e43-7d61725842aa"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R06'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.3589
+                            },
+                            "uuid": "fd45c99e-87f7-4eba-a66b-4f8d41864103"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R07'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.3843
+                            },
+                            "uuid": "8756945f-02f8-4af6-9764-f1625b0f0b5b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R10'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.4351
+                            },
+                            "uuid": "ea6d58fa-21ff-4d5b-a720-8f6d8e386aef"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R11'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.4605
+                            },
+                            "uuid": "1dfa65ce-5a4b-4ffa-a61a-5d761a8bc8dd"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R12'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.4859
+                            },
+                            "uuid": "5f7c6dbd-c320-45af-93b4-44df52dbdb5b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R13'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.5113
+                            },
+                            "uuid": "f0f55bd4-1330-4d0c-94a8-ff0f1023cbf4"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R14'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.5367
+                            },
+                            "uuid": "468635f6-04c1-4e74-a5bc-d4587d67e201"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R15'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.5621
+                            },
+                            "uuid": "0ed90615-bea6-4d87-ba6f-49d995be4856"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R16'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.5875
+                            },
+                            "uuid": "ce4cb4ba-c957-4903-a9e4-bb2b641ce539"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R17'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.6129
+                            },
+                            "uuid": "c0da06c8-9cba-4aef-9345-7434c6558a1b"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R20'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.6637
+                            },
+                            "uuid": "d2fc23dd-0772-460b-ba67-91cbc8c1986e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R21'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.6891
+                            },
+                            "uuid": "29a8e1c8-7e24-411e-9c05-b92a100dad8a"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R22'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.7145
+                            },
+                            "uuid": "b9645375-d654-4dff-b98c-e5d3a0d88032"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R23'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.7399
+                            },
+                            "uuid": "e8ec319e-85e5-4351-96f2-9355a8bacaaa"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R24'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.7653
+                            },
+                            "uuid": "55ffcc7b-0fda-4dcf-97cb-e791a9e7f7ea"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R25'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.7907
+                            },
+                            "uuid": "fbf95762-cf91-433a-a248-dad6a9a067e0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R26'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.8161
+                            },
+                            "uuid": "7b52ce29-1cae-4561-9776-62ee924df18f"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'R27'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.8415
+                            },
+                            "uuid": "3cf13364-8e8b-4405-90ff-ecce3760aa37"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'RX0'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.8669
+                            },
+                            "uuid": "0a327e20-129e-49cf-9d51-cd91368389e0"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'RX1'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.8923
+                            },
+                            "uuid": "2cc3f2e0-1a04-48b0-acc6-36ec80273c3f"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'RX2'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.9177
+                            },
+                            "uuid": "9a43e09e-a91b-4425-bb37-dc94b22c1909"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                },
+                {
+                    "description": "Label connected to only one pin",
+                    "items": [
+                        {
+                            "description": "Label 'RX3'",
+                            "pos": {
+                                "x": 0.7239,
+                                "y": 1.9431
+                            },
+                            "uuid": "b1132b2e-85dc-4816-8889-88cfb2b42479"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "isolated_pin_label"
+                }
+            ]
+        }
+    ],
+    "source": "nuDaughter.kicad_sch"
+}

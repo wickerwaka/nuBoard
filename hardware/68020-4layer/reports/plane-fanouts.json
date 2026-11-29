@@ -1,0 +1,302 @@
+[
+  {
+    "ref": "C1",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      155.9625,
+      74.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C1",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      158.0375,
+      74.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C10",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      152.9625,
+      123.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C10",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      155.0375,
+      123.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C11",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      116.9625,
+      70.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C11",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      119.0375,
+      70.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C13",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      180.9625,
+      69.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C13",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      183.0375,
+      69.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C15",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      177.9625,
+      125.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C15",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      180.0375,
+      125.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C2",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      125.9625,
+      82.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C2",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      128.0375,
+      82.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C3",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      125.9625,
+      86.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C3",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      128.0375,
+      86.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C4",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      125.9625,
+      90.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C4",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      128.0375,
+      90.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C5",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      126.9625,
+      95.15
+    ],
+    "length_mm": 1.15
+  },
+  {
+    "ref": "C5",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      129.0375,
+      95.15
+    ],
+    "length_mm": 1.15
+  },
+  {
+    "ref": "C6",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      170.9625,
+      94.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C6",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      173.0375,
+      94.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C7",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      170.9625,
+      99.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C7",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      173.0375,
+      99.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C8",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      152.9625,
+      119.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C8",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      155.0375,
+      119.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C9",
+    "pad": "1",
+    "net": "/VCC_TL",
+    "via_mm": [
+      163.9625,
+      119.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "C9",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      168.0375,
+      119.0
+    ],
+    "length_mm": 1.0
+  },
+  {
+    "ref": "R1",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      110.0,
+      58.39
+    ],
+    "length_mm": 1.05
+  },
+  {
+    "ref": "R2",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      110.0,
+      86.33
+    ],
+    "length_mm": 1.05
+  },
+  {
+    "ref": "R3",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      110.0,
+      129.51
+    ],
+    "length_mm": 1.05
+  },
+  {
+    "ref": "R4",
+    "pad": "2",
+    "net": "GND",
+    "via_mm": [
+      190.82999999999998,
+      98.175
+    ],
+    "length_mm": 1.15
+  }
+]

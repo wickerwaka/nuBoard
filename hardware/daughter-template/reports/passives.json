@@ -1,0 +1,36 @@
+{
+  "status": "pass",
+  "total_passives": 52,
+  "projects": {
+    "68000": {
+      "0805_passives": 4,
+      "through_hole_passives": 0,
+      "unrouted_connections": 0,
+      "schematic_parity_issues": 0
+    },
+    "68030": {
+      "0805_passives": 18,
+      "through_hole_passives": 0,
+      "unrouted_connections": 0,
+      "schematic_parity_issues": 0
+    },
+    "z80": {
+      "0805_passives": 11,
+      "through_hole_passives": 0,
+      "unrouted_connections": 0,
+      "schematic_parity_issues": 0
+    },
+    "v33": {
+      "0805_passives": 8,
+      "through_hole_passives": 0,
+      "unrouted_connections": 0,
+      "schematic_parity_issues": 0
+    },
+    "v35s": {
+      "0805_passives": 11,
+      "through_hole_passives": 0,
+      "unrouted_connections": 0,
+      "schematic_parity_issues": 0
+    }
+  }
+}
