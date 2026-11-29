@@ -851,6 +851,20 @@ module v35_useq
     reg chk_on = 1'b0;
     integer chk_n = 0;
     initial chk_on = $test$plusargs("v35_chk");
+    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
+    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
+    // front end's registers: the class file's DERIVED exit / flush)
+    reg [6:0] chk_age = 7'd0;
+    reg [4:0] chk_rs = 5'd31;
+    always @(posedge clock) begin
+        chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
+        if (reset_n && chk_age == 7'd127)
+            chk_rs <= 5'd0;
+        else if (ce_a && chk_rs != 5'd31)
+            chk_rs <= chk_rs + 5'd1;
+    end
+    wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
     // (MX5) the address read at ce_b against tick B's, and the derived bits against the word
     reg [UADDR_W-1:0] upc_ab = '0;
     always @(posedge clock) if (ce_b) upc_ab <= upc_a;
@@ -863,7 +877,7 @@ module v35_useq
     // (timing repair 1) the address against its reference, every clock; ((work order 26) the
     // high part's copy is gone) and the address inside the one part
     always @(posedge clock) begin
-        if (chk_on && (raddr !== (!reset_n ? UROM_RESET : upc_a) || raddr[UADDR_W-1:11] != '0)) begin
+        if (chk_ck && (raddr !== (!reset_n ? UROM_RESET : upc_a) || raddr[UADDR_W-1:11] != '0)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: useq: the ROM's address differs from its reference or leaves the ROM at %0t", $time);
@@ -872,7 +886,7 @@ module v35_useq
     // (MX5c) the registered stall outcome against the stalls of the facts as they stand, every
     // clock
     always @(posedge clock) begin
-        if (chk_on && reset_n && st_r !== stall_f(si_now)) begin
+        if (chk_ck && reset_n && st_r !== stall_f(si_now)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: useq: the registered stall outcome differs at %0t", $time);
@@ -887,7 +901,7 @@ module v35_useq
             pre_w.post = 1'b1;
     end
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        if (chk_ck && reset_n && ce_a) begin
             // (qprobe round 17) the DISPM source is withdrawn (no routine had one; uasm rejects it)
             if (ex && word.seq == SQ_DISPM) begin
                 chk_n = chk_n + 1;

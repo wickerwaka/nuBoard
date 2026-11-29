@@ -48,7 +48,7 @@ Modes
   ss_inventory.py --check CLASSFILE
         exit 1, listing them, if an inventory element (module + declared name) is missing
         from CLASSFILE, CLASSFILE names an element that no longer exists, the bits differ,
-        the class is not one of SAVED/DERIVED/IDLE/HISTORY/CONST/SIMONLY, a sim-only
+        the class is not one of SAVED/DERIVED/IDLE/HISTORY/CONST/SIMONLY/PORT, a sim-only
         element is not SIMONLY (or the reverse), or the two methods disagree. Prints the
         total SAVED bits (bits x the number of instances of the module under v35_top).
 
@@ -93,7 +93,9 @@ SOURCES = [V35 + "/" + f for f in (
     "v35_loader.sv", "v35_useq.sv", "v35_ea.sv", "v35_eu.sv", "v35_regram.sv",
     "v35_trace.sv", "v35_ss.sv")] + [CORE + "/v35_sfr.sv", CORE + "/v35_refresh.sv", V35 + "/v35_top.sv"]
 INCDIRS = [CORE, V35]
-CLASSES = ("SAVED", "DERIVED", "IDLE", "HISTORY", "CONST", "SIMONLY")
+# (WO55) PORT: the save state's own machinery (v35_ss's sequencer, shadow RAM and port pipe, v35_sfr's
+# byte-store word select): it runs while parked and holds no state of the program
+CLASSES = ("SAVED", "DERIVED", "IDLE", "HISTORY", "CONST", "SIMONLY", "PORT")
 COLS = ("path", "module", "name", "width", "depth", "bits", "enable", "reset", "simonly")
 
 STMT_TAGS = {"assign", "assigndly", "if", "case", "begin", "while", "jumpblock", "jumpgo",

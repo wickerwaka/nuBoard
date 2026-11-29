@@ -428,8 +428,22 @@ module v35_queue
     reg chk_on = 1'b0;
     integer chk_n = 0;
     initial chk_on = $test$plusargs("v35_chk");
+    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
+    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
+    // front end's registers: the class file's DERIVED exit / flush)
+    reg [6:0] chk_age = 7'd0;
+    reg [4:0] chk_rs = 5'd31;
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
+        if (reset_n && chk_age == 7'd127)
+            chk_rs <= 5'd0;
+        else if (ce_a && chk_rs != 5'd31)
+            chk_rs <= chk_rs + 5'd1;
+    end
+    wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
+    always @(posedge clock) begin
+        if (chk_ck && reset_n && ce_a) begin
             if (rd_r !== rd || flush_r !== flush || go_r !== fetch_go || faddr_r !== flush_addr || rls_r !== rls
                 // (MX5) the request line against the direct arithmetic
                 || fetch_req !== freq_x || fetch_addr !== faddr_x
@@ -445,7 +459,7 @@ module v35_queue
     integer tqk_n = 0;
     wire signed [4:0] occ_x = occ;
     always @(posedge clock) begin
-        if (chk_on && reset_n
+        if (chk_ck && reset_n
             && (fetch_req !== (pv && occ_x <= 5'sd4 && !susp)
                 || lv_q.r5 !== ((pv || pvf) && occ_x <= 5'sd5 && dlv_v && !discard && !susp)
                 || lv_q.c4 !== (pv && occ_x <= 5'sd4)
@@ -463,7 +477,7 @@ module v35_queue
     // its reading), each valid head byte's table reading against the memory
     integer ttc_n = 0;
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_b
+        if (chk_ck && reset_n && ce_b
             && ((avail != 3'd0 && tq0 !== tt0[vb0]) || (avail > 3'd1 && tq1 !== tt1[vb1])
                 || tt0[vb0] !== tt1[vb0] || tt0[vb1] !== tt1[vb1])) begin
             ttc_n = ttc_n + 1;

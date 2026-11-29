@@ -927,8 +927,22 @@ module v35_loader
     reg chk_on = 1'b0;
     integer chk_n = 0;
     initial chk_on = $test$plusargs("v35_chk");
+    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
+    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
+    // front end's registers: the class file's DERIVED exit / flush)
+    reg [6:0] chk_age = 7'd0;
+    reg [4:0] chk_rs = 5'd31;
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
+        if (reset_n && chk_age == 7'd127)
+            chk_rs <= 5'd0;
+        else if (ce_a && chk_rs != 5'd31)
+            chk_rs <= chk_rs + 5'd1;
+    end
+    wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
+    always @(posedge clock) begin
+        if (chk_ck && reset_n && ce_a) begin
             if ((s_v && ds !== v35_udec1(s_b)) || df !== dsp_f(v35_udec1(op), v35_udec2_ref(op, mp), mp) || hh !== hd_ref(sb0, df.eab) || d1r !== v35_udec1(op)
                 || imo !== im_f(op) || (s_v && ims !== im_f(s_b))
                 || (q_stored != 3'd0 && h_q0t !== bt_f(h_q0))
@@ -949,7 +963,7 @@ module v35_loader
     // (work order 28) every clock, reset included: d1r is the first level of op (it holds in reset)
     integer d1_n = 0;
     always @(posedge clock) begin
-        if (chk_on && d1r !== v35_udec1(op)) begin
+        if (chk_ck && d1r !== v35_udec1(op)) begin
             d1_n = d1_n + 1;
             if (d1_n <= 20)
                 $display("v35 chk: loader: d1r is not the first level of op at %0t", $time);
@@ -960,7 +974,7 @@ module v35_loader
     // (work order 28) every clock: the compact second level of the head byte against the full table
     integer d2_n = 0;
     always @(posedge clock) begin
-        if (chk_on && reset_n && dec2r !== v35_udec2_ref(op, sb0)) begin
+        if (chk_ck && reset_n && dec2r !== v35_udec2_ref(op, sb0)) begin
             d2_n = d2_n + 1;
             if (d2_n <= 20)
                 $display("v35 chk: loader: the compact second level differs from the full table at %0t", $time);
@@ -970,7 +984,7 @@ module v35_loader
         $display("v35 chk: loader: %0d clocks with the compact second level off the full table", d2_n);
     // (MX5c) every clock: the registered outcomes against the function's
     always @(posedge clock) begin
-        if (chk_on && reset_n && (lrs !== lrg_f(ltx) || z1f !== z1
+        if (chk_ck && reset_n && (lrs !== lrg_f(ltx) || z1f !== z1
                                   || tg_lo !== bt_f(h_dlv[7:0]) || tg_hi !== bt_f(h_dlv[15:8])
                                   || zc !== zc_f(ln, flush_w, ims, imo))) begin
             chk_n = chk_n + 1;
@@ -1001,7 +1015,7 @@ module v35_loader
     end
     integer rsync_n = 0;
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        if (chk_ck && reset_n && ce_a) begin
             if (disp_b && !flush_b && oadj_run != {3'd0, s_v_nx} + {3'd0, mpp}) begin
                 rsync_n = rsync_n + 1;
                 if (rsync_n <= 20)
@@ -1019,7 +1033,7 @@ module v35_loader
     integer trp_n = 0;
     // (timing repair 1) the next opcode's decode and v35_uml against the direct lookups
     always @(posedge clock) begin
-        if (chk_on && reset_n && (d1_nx !== v35_udec1(op_nx) || ds !== v35_udec1(s_b)
+        if (chk_ck && reset_n && (d1_nx !== v35_udec1(op_nx) || ds !== v35_udec1(s_b)
                                   || ml_nx !== (v35_udec1(op_nx).has_modrm && v35_uml(op_nx, mp_nx)))) begin
             trp_n = trp_n + 1;
             if (trp_n <= 20)
@@ -1031,7 +1045,7 @@ module v35_loader
                      : (modrm[7:6] == 2'd2 || (modrm[7:6] == 2'd0 && modrm[2:0] == 3'd6)) ? 2'd2 : 2'd0;
     wire [2:0] rls_x = !ex ? 3'd0 : {2'd0, ro} + ((rl == RL_X) ? 3'd0 : {1'd0, rl}) + {2'd0, mra} + {1'b0, rdc_x};
     always @(posedge clock) begin
-        if (chk_on && reset_n && (rls !== rls_x || rdm !== mcnt_f(modrm[7:6], modrm[2:0]))) begin
+        if (chk_ck && reset_n && (rls !== rls_x || rdm !== mcnt_f(modrm[7:6], modrm[2:0]))) begin
             trp_n = trp_n + 1;
             if (trp_n <= 20)
                 $display("v35 chk: loader: rls %0d against the direct sum %0d at %0t", rls, rls_x, $time);

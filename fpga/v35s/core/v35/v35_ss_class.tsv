@@ -16,22 +16,22 @@ v35_bus	c_len	3	DERIVED	stale; gated as c_pos; loaded at the next grant
 v35_bus	c_pos	3	DERIVED	stale (len-1 of the last cycle); readers gated by c_valid, c_rdy/c_tmw inside a cycle, sfr_open; 0 at the next grant
 v35_bus	c_rdy	1	DERIVED	rdy_hold needs pos_now==2 inside a running cycle
 v35_bus	c_tmw	1	DERIVED	tm_hold / oc_land gated by position and sfr_open
-v35_bus	c_valid	1	IDLE	0 once the last cycle's delivery clock has passed and nothing was granted (L882-925). Park condition: no cycle in flight
+v35_bus	c_valid	1	IDLE	=0 0 once the last cycle's delivery clock has passed and nothing was granted (L882-925). Park condition: no cycle in flight
 v35_bus	c_width	2	DERIVED	stale; as c_addr
 v35_bus	chk_n	32	SIMONLY	
 v35_bus	d_kind	3	DERIVED	= c_kind every ce_a; gated by d_v
 v35_bus	d_p1	1	DERIVED	= (c_half==1) every ce_a; gated by d_v
-v35_bus	d_v	1	IDLE	0 from the second clock after a cycle's last pin clock (d_v_nx = busy && ...)
+v35_bus	d_v	1	IDLE	=0 0 from the second clock after a cycle's last pin clock (d_v_nx = busy && ...)
 v35_bus	data_out	16	HISTORY	PIN ONLY: the last external memory or I/O write's datum; v35_top passes it straight out (L490). No logic reads it
 v35_bus	dc	1	DERIVED	sticky; 0 at a fetch grant (L495); read only with dlv_fetch
 v35_bus	dc_b	1	DERIVED	ce_b copy
 v35_bus	dcu	1	DERIVED	as dc (L496)
 v35_bus	dcu_b	1	DERIVED	ce_b copy
-v35_bus	dk	1	IDLE	0 outside a DMA cycle
-v35_bus	dkt	1	IDLE	0 outside a DMA cycle
+v35_bus	dk	1	IDLE	=0 0 outside a DMA cycle
+v35_bus	dkt	1	IDLE	=0 0 outside a DMA cycle
 v35_bus	done_r	16	DERIVED	the last read datum. While the queue is empty it is the window's bytes (vb0/vb1, q[] refill, tags) but every consumer is gated by a byte count or an F wait; overwritten by the first read delivery. A resume routine that reads a hidden word makes it deterministic
 v35_bus	dp_half	2	DERIVED	reloaded at B2 before dp_v is read
-v35_bus	dp_v	1	IDLE	0 outside a write's B2
+v35_bus	dp_v	1	IDLE	=0 0 outside a write's B2
 v35_bus	dr	1	DERIVED	as dc (L497)
 v35_bus	dr_b	1	DERIVED	ce_b copy
 v35_bus	dst	1	DERIVED	the dispatch word waited on the last clock: fixed by the words run
@@ -51,7 +51,7 @@ v35_bus	g_ia_b	1	DERIVED	reloaded every ce_b from the grant; read only with g_st
 v35_bus	g_kind_b	3	DERIVED	as g_sfr_b
 v35_bus	g_rdy_b	1	DERIVED	as g_ia_b
 v35_bus	g_sfr_b	1	DERIVED	every ce_b from the EU request register + IDB/RAMEN; read only with g_start_b
-v35_bus	g_start_b	1	IDLE	0 when no request stands and the fetch line is low (q_susp)
+v35_bus	g_start_b	1	IDLE	=0 0 when no request stands and the fetch line is low (q_susp)
 v35_bus	g_tmw_b	1	DERIVED	as g_ia_b
 v35_bus	g_width_b	2	DERIVED	as g_sfr_b
 v35_bus	gdbg_t	32	SIMONLY	
@@ -61,8 +61,8 @@ v35_bus	hk	1	SAVED	the hold state (a hold may stand at the freeze): held and idl
 v35_bus	hlda_n	1	SAVED	the hold state (a hold may stand at the freeze): /HLDAK pin (L1115); feeds back into hold. Pin-visible
 v35_bus	hold	1	SAVED	the hold state (a hold may stand at the freeze): hrq or !hlda_n (L928). Pin-coupled; converges 3 ce_a after the enables restart (pin_r -> h1 -> hrq -> hold). Blocks every grant (free_h). Recommend SAVED with hold_e/hk/hlda_n, or park only with all inactive and keep the park word standing >= 5 clocks after the restart
 v35_bus	hold_e	1	SAVED	the hold state (a hold may stand at the freeze): hold at the pins' last edge (L1113); converges 1 edge after hold
-v35_bus	intak_n	1	IDLE	1 after an acknowledge cycle's last clock
-v35_bus	iostb_n	1	IDLE	1
+v35_bus	intak_n	1	IDLE	=1 1 after an acknowledge cycle's last clock
+v35_bus	iostb_n	1	IDLE	=1 1
 v35_bus	lc	1	DERIVED	sticky (L554); = pend at the first fetch grant. Before that it can set ych if a Y/V word (rl=x with bi) executes; that request's req_ack clears ych again
 v35_bus	lc_b	1	DERIVED	ce_b copy
 v35_bus	ld_d	16	SIMONLY	
@@ -75,37 +75,37 @@ v35_bus	lo	1	DERIVED	lw's twin for I/O writes (L553); read as pend && eu_dlv && 
 v35_bus	lo_b	1	DERIVED	ce_b copy
 v35_bus	lw	1	DERIVED	sticky "last EU cycle granted was a memory write" (L549). Read only at a fetch grant with pend or req_done: each needs an EU cycle whose req_ack reloaded it. EU cycles in the park/resume routine make it a constant anyway
 v35_bus	lw_b	1	DERIVED	ce_b copy
-v35_bus	mreq_n	1	IDLE	1
-v35_bus	mstb_n	1	IDLE	1
+v35_bus	mreq_n	1	IDLE	=1 1
+v35_bus	mstb_n	1	IDLE	=1 1
 v35_bus	mux_address_r	9	HISTORY	PIN ONLY: holds the last external cycle's B2 column {A9,A8..A1} until the next external cycle's B1. No logic reads it. On-chip cycles do not change it. Save or force only if idle pins must match
 v35_bus	nl	1	DERIVED	sticky; cleared at the first fetch grant (L479); readers need a fetch running or delivered
 v35_bus	nl_b	1	DERIVED	ce_b copy
 v35_bus	oc_be	2	DERIVED	gated by oc_we
-v35_bus	oc_first	1	IDLE	0 from the second clock of an on-chip cycle
+v35_bus	oc_first	1	IDLE	=0 0 from the second clock of an on-chip cycle
 v35_bus	oc_ram	1	DERIVED	captured at each on-chip grant; selects oc_data (dead while idle)
-v35_bus	oc_rdgo	1	IDLE	0 one clock after an on-chip read's start
+v35_bus	oc_rdgo	1	IDLE	=0 0 one clock after an on-chip read's start
 v35_bus	oc_sw	1	DERIVED	captured at each on-chip grant; swaps sfr_d (read only at a landing)
 v35_bus	oc_wa	7	DERIVED	gated by oc_we
 v35_bus	oc_wd	16	DERIVED	gated by oc_we
-v35_bus	oc_we	1	IDLE	0 two clocks after an internal-RAM store's capture (the RAM write is at the ce_b between). Do not freeze with oc_we = 1
-v35_bus	p2_v	1	IDLE	0 once a pair's second half was granted; 1 only while a first half runs. Park condition: the request complete
-v35_bus	pd_b	1	IDLE	ce_b copy of pend's next value (0 idle)
-v35_bus	pend	1	IDLE	0 one clock after the last EU cycle's delivery (L480; gave is 0 while the line is low). CAUTION: set during any EU cycle (on-chip too) when lv_q.c4 is up (queue occupancy <= 4; not gated by susp), so occupancy-dependent while the park/resume routine's own EU cycles run; read then only by rl=x words (slot_nx L630). Keep >= 1 cycle-free clock before the first fetch (the flush wait gives 4)
+v35_bus	oc_we	1	IDLE	=0 0 two clocks after an internal-RAM store's capture (the RAM write is at the ce_b between). Do not freeze with oc_we = 1
+v35_bus	p2_v	1	IDLE	=0 0 once a pair's second half was granted; 1 only while a first half runs. Park condition: the request complete
+v35_bus	pd_b	1	IDLE	=0 ce_b copy of pend's next value (0 idle)
+v35_bus	pend	1	IDLE	=0 0 one clock after the last EU cycle's delivery (L480; gave is 0 while the line is low). CAUTION: set during any EU cycle (on-chip too) when lv_q.c4 is up (queue occupancy <= 4; not gated by susp), so occupancy-dependent while the park/resume routine's own EU cycles run; read then only by rl=x words (slot_nx L630). Keep >= 1 cycle-free clock before the first fetch (the flush wait gives 4)
 v35_bus	pl1	1	DERIVED	no-act word executed on the last clock with no release (L870): fixed by the park word; read only with pend && eu_dlv && lo
-v35_bus	read_write_r	1	IDLE	1 when no external cycle (pin_f L1026)
+v35_bus	read_write_r	1	IDLE	=1 1 when no external cycle (pin_f L1026)
 v35_bus	refresh_row	9	CONST	0: only a K_REFRESH cycle advances it and the grant never issues one
 v35_bus	refrq_n	1	CONST	1 (no refresh cycle is ever granted)
 v35_bus	rh	1	DERIVED	as dc (L498); read as rh && dlv_fetch
 v35_bus	rh_b	1	DERIVED	ce_b copy
-v35_bus	rqo	1	IDLE	0 after req_ack (L871)
+v35_bus	rqo	1	IDLE	=0 0 after req_ack (L871)
 v35_bus	rqvr	1	DERIVED	eu_rq_nx of the last tick B: 0 idle
 v35_bus	rqx	1	DERIVED	rl=x word executed on the last clock: fixed by the park/resume words
-v35_bus	rs1	1	IDLE	= rsv (req_ia && !req_v) of the last clock: 0 if the EU's req_ia (rq_un / rq_rs, v35_eu L856) is low. EU-side condition, not established here
+v35_bus	rs1	1	IDLE	=0 = rsv (req_ia && !req_v) of the last clock: 0 if the EU's req_ia (rq_un / rq_rs, v35_eu L856) is low. EU-side condition, not established here
 v35_bus	ry1	1	DERIVED	Y word executed on the last clock: fixed by the park word (0)
 v35_bus	sfr_a	20	DERIVED	captured at each on-chip grant. Drives the regram port C read address and the SFR read offset continuously (dead reads, no strobe)
-v35_bus	sfr_open	1	IDLE	0 once an on-chip store landed (its cycle's first clock; a timer register's at its wait's end)
+v35_bus	sfr_open	1	IDLE	=0 0 once an on-chip store landed (its cycle's first clock; a timer register's at its wait's end)
 v35_bus	sfr_w	2	DERIVED	captured at each on-chip grant
-v35_bus	sk_b	1	IDLE	gave: 0 while the line is low (susp)
+v35_bus	sk_b	1	IDLE	=0 gave: 0 while the line is low (susp)
 v35_bus	wd_r	16	SIMONLY	
 v35_bus	wd_w	1	SIMONLY	
 v35_bus	wkbn	1	DERIVED	wk_bn's code now
@@ -114,11 +114,11 @@ v35_bus	wkf	1	DERIVED	FLUSH word now
 v35_bus	wkm	1	DERIVED	the word now is Y/V (from wk_nx every ce_a): fixed by the park word
 v35_bus	wkp	1	DERIVED	word with no kind now
 v35_bus	wkr	1	DERIVED	rl=x word now
-v35_bus	wl_b	1	IDLE	0 with no grant (output to the loader's lead count)
-v35_bus	wur	1	IDLE	0 after the request's req_ack (L569)
-v35_bus	wur_b	1	IDLE	ce_b copy
-v35_bus	ych	1	IDLE	0: cleared by req_ack, by the dispatch word (the take's own, L559) and by a chain's first grant; set only by a Y/V word while lc. For a park at x_tki it is 0 once the string's request was acknowledged
-v35_bus	ych_b	1	IDLE	ce_b copy
+v35_bus	wl_b	1	IDLE	=0 0 with no grant (output to the loader's lead count)
+v35_bus	wur	1	IDLE	=0 0 after the request's req_ack (L569)
+v35_bus	wur_b	1	IDLE	=0 ce_b copy
+v35_bus	ych	1	IDLE	=0 0: cleared by req_ack, by the dispatch word (the take's own, L559) and by a chain's first grant; set only by a Y/V word while lc. For a park at x_tki it is 0 once the string's request was acknowledged
+v35_bus	ych_b	1	IDLE	=0 ce_b copy
 v35_dma	act	2	SAVED	L2159. Channels that have transferred.
 v35_dma	arm	2	SAVED	L2158. Channels armed at the last sampling start.
 v35_dma	dfl	2	SAVED	L2155. Demand flag (rise seen, cleared when DMARQ low). Hidden.
@@ -151,33 +151,33 @@ v35_eu	bor	8	DERIVED	dead: BCDI / the bit fields' init
 v35_eu	bs7	1	DERIVED	dead
 v35_eu	chk_n	32	SIMONLY	
 v35_eu	dm_last	1	DERIVED	dead: MSDC's (the DMA routine)
-v35_eu	dm_tend	1	IDLE	0: a strobe
-v35_eu	dm_tlast	1	IDLE	0: a strobe
+v35_eu	dm_tend	1	IDLE	=0 0: a strobe
+v35_eu	dm_tlast	1	IDLE	=0 0: a strobe
 v35_eu	ds0	16	DERIVED	exit: sg_c
 v35_eu	ds1	16	DERIVED	exit: sg_c
 v35_eu	dtrap	1	DERIVED	dead: the divide's
 v35_eu	dv	75	DERIVED	dead: DIVI / CVBI load it
 v35_eu	ea_ss	1	DERIVED	dead: an EA word loads it (BUILDER VERIFY: a seg=DEF post without an EA word)
-v35_eu	ex_w	1	IDLE	1: P1 executed
+v35_eu	ex_w	1	IDLE	=1 1: P1 executed
 v35_eu	f1	1	DERIVED	dead: MULI / DIVI load it
 v35_eu	fw_a	7	DERIVED	clock: the forward of the last write (P1 / P2 write nothing)
 v35_eu	fw_be	2	DERIVED	clock
 v35_eu	fw_d	16	DERIVED	clock
-v35_eu	k_q	1	DERIVED	clock
+v35_eu	k_q	1	IDLE	=0 (WO55) the standing word's KW flop (P2, ss_x: no OPRW load); a flop beside the word, read by P2 itself on the first ce_a after the resume (the scramble proof: not re-derived before its use)
 v35_eu	la_b	2	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_eu	la_e	2	DERIVED	clock
 v35_eu	lb_b	2	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_eu	lb_e	2	DERIVED	clock
 v35_eu	mf_b	32	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_eu	mfn_b	16	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_eu	ms_end	1	IDLE	0: a strobe
+v35_eu	ms_end	1	IDLE	=0 0: a strobe
 v35_eu	ms_eq	1	DERIVED	dead: MSEQ loads it
 v35_eu	mul	51	DERIVED	dead: MULI loads it
-v35_eu	ns	1	IDLE	the N/S strap sampled in reset: the board's constant
+v35_eu	ns	1	IDLE	=P the N/S strap sampled in reset: the board's constant
 v35_eu	opr	16	DERIVED	dead: the entry's datum (the core's own IDB); loaded by the next read's end
-v35_eu	opr_v	1	IDLE	0: the entry's F took the datum
+v35_eu	opr_v	1	IDLE	=0 0: the entry's F took the datum
 v35_eu	oprw	16	DERIVED	exit: canonical word
-v35_eu	p_q	1	DERIVED	clock
+v35_eu	p_q	1	IDLE	=0 (WO55) the standing word's POST flop (P2, ss_x: no post); a flop beside the word, read by P2 itself on the first ce_a after the resume (the scramble proof: scrambled, P2 posts a cycle)
 v35_eu	pfx_c	1	DERIVED	clock
 v35_eu	pfx_s	2	DERIVED	dead: read under pfx_v
 v35_eu	pfx_v	1	DERIVED	exit: cleared by the exit's E (no pfx): BUILDER VERIFY
@@ -190,21 +190,21 @@ v35_eu	rae_q	7	DERIVED	clock
 v35_eu	ramen_a	1	DERIVED	clock: PRC bit 6
 v35_eu	rbe_q	7	DERIVED	clock
 v35_eu	rq_addr	20	DERIVED	dead: {IDB, FFFh} of the core's own IDB; loaded by the next post
-v35_eu	rq_cyc	2	IDLE	RQ_MEMR
+v35_eu	rq_cyc	2	IDLE	=P RQ_MEMR
 v35_eu	rq_d	16	DERIVED	dead: loaded by every write post / K
-v35_eu	rq_dk	1	IDLE	0
-v35_eu	rq_hd	1	IDLE	0
-v35_eu	rq_ia	1	IDLE	0
-v35_eu	rq_io	1	IDLE	0
-v35_eu	rq_off	16	IDLE	0FFFh: the entry's read of IDB
-v35_eu	rq_out	1	IDLE	0: ... and ended
-v35_eu	rq_pair	1	IDLE	0: a byte
-v35_eu	rq_rd	1	IDLE	1: the entry's request is a read
-v35_eu	rq_rs	1	IDLE	0
-v35_eu	rq_un	1	IDLE	0
-v35_eu	rq_v	1	IDLE	0: the entry's read was granted
-v35_eu	rq_word	1	IDLE	0
-v35_eu	rq_wr	1	IDLE	0
+v35_eu	rq_dk	1	IDLE	=0 0
+v35_eu	rq_hd	1	IDLE	=0 0
+v35_eu	rq_ia	1	IDLE	=0 0
+v35_eu	rq_io	1	IDLE	=0 0
+v35_eu	rq_off	16	IDLE	=FFF 0FFFh: the entry's read of IDB
+v35_eu	rq_out	1	IDLE	=0 0: ... and ended
+v35_eu	rq_pair	1	IDLE	=0 0: a byte
+v35_eu	rq_rd	1	IDLE	=1 1: the entry's request is a read
+v35_eu	rq_rs	1	IDLE	=0 0
+v35_eu	rq_un	1	IDLE	=0 0
+v35_eu	rq_v	1	IDLE	=0 0: the entry's read was granted
+v35_eu	rq_word	1	IDLE	=0 0
+v35_eu	rq_wr	1	IDLE	=0 0
 v35_eu	scy	1	DERIVED	dead: the shifter's init
 v35_eu	segv_b	16	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_eu	sigma	16	DERIVED	exit: PASS of tmpa in front of the FLUSH
@@ -275,10 +275,10 @@ v35_intc	sel_bs	1	DERIVED	tickB: from ce_a registers / the pins at the first ce_
 v35_intc	sel_i	4	DERIVED	tickB: from ce_a registers / the pins at the first ce_b
 v35_intc	sel_v	1	DERIVED	tickB: from ce_a registers / the pins at the first ce_b
 v35_intc	sl	2	SAVED	the controller's state
-v35_intc	st_c	19	SAVED	the controller's state
-v35_intc	st_nm	1	SAVED	the controller's state
-v35_intc	st_rel	1	SAVED	the controller's state
-v35_intc	stp	1	SAVED	the controller's state
+v35_intc	st_c	19	IDLE	=0 (WO55) STOP's settling count: 0 outside STOP (cleared at every ce_a with stp 0); no park in STOP (the request waits for its end)
+v35_intc	st_nm	1	IDLE	=0 (WO55) STOP's NMI caught: 0 unless STOP or its mark stands (a ce_a register)
+v35_intc	st_rel	1	IDLE	=0 (WO55) STOP's release: as st_c
+v35_intc	stp	1	IDLE	=0 (WO55) STOP stands: no park in STOP
 v35_intc	tk_bs	1	SAVED	the controller's state
 v35_intc	tk_dm	1	SAVED	the controller's state
 v35_intc	tk_i	4	SAVED	the controller's state
@@ -361,15 +361,15 @@ v35_loader	trp_n	32	SIMONLY
 v35_loader	zc	8	DERIVED	zc_f of the next word and registers, every ce_a
 v35_queue	chk_n	32	SIMONLY	
 v35_queue	cnt	3	DERIVED	0 at the ce_a after the FLUSH (cnt_e L284)
-v35_queue	discard	1	IDLE	0 with inflight 0
+v35_queue	discard	1	IDLE	=0 0 with inflight 0
 v35_queue	faddr_r	16	DERIVED	ce_b copy of flush_addr
-v35_queue	fdb	1	IDLE	0 unless a fetch was granted on a flush clock and still runs (needs a delivery on the flush clock: none on an idle bus). NOT cleared by FLUSH
+v35_queue	fdb	1	IDLE	=0 0 unless a fetch was granted on a flush clock and still runs (needs a delivery on the flush clock: none on an idle bus). NOT cleared by FLUSH
 v35_queue	flush_r	1	DERIVED	ce_b copy of flush
 v35_queue	flw	3	DERIVED	FLUSH: 4, then counts down (L291): the target's fetch on flush + 5
 v35_queue	fps	20	DERIVED	FLUSH: ps_base at the ce_a after the flush clock (L352). PS must hold its restored value on the FLUSH word's clock
 v35_queue	go_r	1	DERIVED	ce_b copy of fetch_go
 v35_queue	hip	16	DERIVED	FLUSH: flush_addr (L351)
-v35_queue	inflight	1	IDLE	0 when no fetch is in flight. NOT cleared by FLUSH: with 1 at the flush, discard is set and the first fetch moves. Park condition: no fetch in flight
+v35_queue	inflight	1	IDLE	=0 0 when no fetch is in flight. NOT cleared by FLUSH: with 1 at the flush, discard is set and the first fetch moves. Park condition: no fetch in flight
 v35_queue	k4a	5	DERIVED	as k4n
 v35_queue	k4n	5	DERIVED	bound from ob_nx / odd_nx every ce_a (L346)
 v35_queue	k5a	5	DERIVED	as k4n
@@ -426,9 +426,9 @@ v35_serial	tn	4	SAVED	L1903. Bits left.
 v35_serial	tsh	12	SAVED	L1902. Transmit frame shifter.
 v35_serial	txd	1	SAVED	L1871. TxD pin level (an I/O-mode TxD holds its last bit: not derivable).
 v35_sfr	ck	1	SAVED	L426. CLKOUT level: 1 from ce_b, 0 from ce_a. Holds through a freeze (forced 1 while ck_off). Its value is the freeze phase: 1 if frozen after a ce_b, 0 if after a ce_a. If the freeze point is always the same phase (e.g. always after ce_b) it is IDLE at that value; otherwise save it or P07 shows a short/long phase at resume. Read by nothing but its own D and the pin (ck_d, L541).
-v35_sfr	ck_off	1	SAVED	L451. CLKOUT gate closed (pin held high). 0 outside STOP (st_nm clears it). 1 while standing in STOP after the count. With "re-execute STOP" it must be restored/forced 0, else CLKOUT is stuck high while the CPU re-fetches STOP. The st_nm clear leg is not ce-gated.
-v35_sfr	ck_sc	4	SAVED	L450. STOP's CLKOUT count. Outside STOP it is 0 (STOP lasts >= 2^19 clocks, the count 10). Inside STOP: 0 after the 10th clock. With "re-execute STOP after restore" restore it as 0 (x_stop reloads it): see the report, point 5.
-v35_sfr	dl_q	1	IDLE	L375. =dk && dm_last one ce_a ago. Parked with the bus idle: dk (bus unit's DMA window) is 0, so dl_q=0 after one ce_a of park. Condition: >=1 ce_a on the park word with dk low. If that cannot be guaranteed save it (1 bit): restored 0 with dk&&dm_last high would fire dl_go (DIC IF) a second time.
+v35_sfr	ck_off	1	IDLE	=0 (WO55) CLKOUT's gate: 0 outside STOP (st_nm opens it before STOP's release); no park in STOP
+v35_sfr	ck_sc	4	IDLE	=0 (WO55) STOP's CLKOUT count: 0 from the 10th clock after STOP's mark (STOP lasts >= 2^19 clocks); no park in STOP
+v35_sfr	dl_q	1	IDLE	=0 L375. =dk && dm_last one ce_a ago. Parked with the bus idle: dk (bus unit's DMA window) is 0, so dl_q=0 after one ce_a of park. Condition: >=1 ce_a on the park word with dk low. If that cannot be guaranteed save it (1 bit): restored 0 with dk&&dm_last high would fire dl_go (DIC IF) a second time.
 v35_sfr	h1	1	SAVED	L553. HLDRQ stage 1 = pin_r[23] && pmc2[7]. Level, not edge. Restored 1 with HLDRQ now low: a 1-2 clock false hold request to the bus unit (hrq). Restored 0 with the pin high: the request arrives 2 clocks late (as a fresh request would).
 v35_sfr	hrq	1	SAVED	L108. HLDRQ stage 2, to v35_bus (hold <= hrq || !hlda_n). As h1.
 v35_sfr	idb	8	SAVED	L53. Plain, but it moves the page decode (in_page L235) and the iram base: the ss write must not go through the in_page decode.
@@ -475,20 +475,20 @@ v35_timer	tm0	16	SAVED	L1649. Count. Word store leg L1764 (plain, wins over the 
 v35_timer	tm1	16	SAVED	L1651. Store leg L1768.
 v35_timer	tmc0	8	SAVED	L1653. Store L1773 with side effects (L1774-1782); bits 7 and 5 self-clear at one-shot count-outs (L1733, L1746). Reads plain (&FD).
 v35_timer	tmc1	8	SAVED	L1654. Store L1785 (value from w_hi) with side effects L1786-1789.
-v35_top	b_seen	1	IDLE	1: a ce_b since the reset exit
+v35_top	b_seen	1	IDLE	=1 1: a ce_b since the reset exit
 v35_top	ceb_age	3	DERIVED	unobs: read by the simulation's +v35_ceb only
 v35_top	chk_obn	32	SIMONLY	
 v35_top	chk_oln	32	SIMONLY	
 v35_top	chk_ttn	32	SIMONLY	
-v35_top	core_run	1	IDLE	1: the park needs the core out of reset
+v35_top	core_run	1	IDLE	=1 1: the park needs the core out of reset
 v35_top	ir_addr_c	20	SIMONLY	
 v35_top	o_flin	20	SIMONLY	
 v35_top	o_pc	20	SIMONLY	
 v35_top	o_sa	20	SIMONLY	
 v35_top	pck	2	SAVED	the PCK in force (PRC's is taken at the count's wrap only)
 v35_top	rp_e	1	SIMONLY	
-v35_top	rx_refrq_n	1	IDLE	1 once core_run
-v35_top	started	1	IDLE	1
+v35_top	rx_refrq_n	1	IDLE	=1 1 once core_run
+v35_top	started	1	IDLE	=1 1
 v35_top	state_n	6	DERIVED	dead: read only before core_run
 v35_top	x_count	3	SAVED	the X1/8 count: the CPU clock's phase (stopped while frozen)
 v35_useq	at_entry	1	SIMONLY	
@@ -497,90 +497,97 @@ v35_useq	cnt	9	DERIVED	dead: every reader loads it first (uasm's rule for LOOP /
 v35_useq	d1_b	12	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_useq	dc_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_useq	dr_b	12	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	e2_q	1	IDLE	0
+v35_useq	e2_q	1	IDLE	=0 0
 v35_useq	ecc_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_useq	ech_b	12	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_useq	ecr_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	ed_q	1	IDLE	0
-v35_useq	ee_q	1	IDLE	0
-v35_useq	er_q	1	IDLE	0
+v35_useq	ed_q	1	IDLE	=0 0
+v35_useq	ee_q	1	IDLE	=0 0
+v35_useq	er_q	1	IDLE	=0 0
 v35_useq	ex_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	fa_q	1	IDLE	0
-v35_useq	fi_q	1	IDLE	0
+v35_useq	fa_q	1	IDLE	=0 0
+v35_useq	fi_q	1	IDLE	=0 0
 v35_useq	ig_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_useq	il_b	8	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	iv_q	1	IDLE	0
+v35_useq	iv_q	1	IDLE	=0 0
 v35_useq	len_b	3	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	lk_o	1	IDLE	0: cleared by the take's dispatch; no E since
-v35_useq	pd	5	IDLE	P2's derived bits (0)
-v35_useq	ph	1	IDLE	0: P2 has no bus-wait kind
-v35_useq	pm_q	1	IDLE	0
+v35_useq	lk_o	1	IDLE	=0 0: cleared by the take's dispatch; no E since
+v35_useq	pd	5	IDLE	=P P2's derived bits (0)
+v35_useq	ph	1	IDLE	=0 0: P2 has no bus-wait kind
+v35_useq	pm_q	1	IDLE	=0 0
 v35_useq	q0	32	SIMONLY	
 v35_useq	q1	32	SIMONLY	
 v35_useq	q2	32	SIMONLY	
-v35_useq	qe	96	IDLE	P2's early fields
+v35_useq	qe	96	IDLE	=P P2's early fields
 v35_useq	r0	32	SIMONLY	
 v35_useq	r1	32	SIMONLY	
 v35_useq	r2	32	SIMONLY	
 v35_useq	ra_ab	12	SIMONLY	
 v35_useq	ra_rb	12	SIMONLY	
 v35_useq	ramen_c	1	SIMONLY	
-v35_useq	rd	40	IDLE	P2's ROM word (read at P1's ce_b)
+v35_useq	rd	40	IDLE	=P P2's ROM word (read at P1's ce_b)
 v35_useq	retr	12	DERIVED	dead: every RET follows its CALL / dispatch call
 v35_useq	rom	81920	CONST	
 v35_useq	sg_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	sp	1	IDLE	1: SUSP stands from the entry's first word
+v35_useq	sp	1	IDLE	=1 1: SUSP stands from the entry's first word
 v35_useq	sp_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	sq	1	IDLE	0: no halt word in the park routine's last two words
-v35_useq	st_r	6	IDLE	ex 1: P2 has no pop, no F, no post, no bus-wait kind
-v35_useq	su_q	1	IDLE	1: P2 carries susp
-v35_useq	upc	12	IDLE	P2's address (the word behind the park word)
+v35_useq	sq	1	IDLE	=0 0: no halt word in the park routine's last two words
+v35_useq	st_r	6	IDLE	=P ex 1: P2 has no pop, no F, no post, no bus-wait kind
+v35_useq	su_q	1	IDLE	=0 0: P2 (ss_x) carries no susp ((WO55) the simulation check; the WO54 note said 1: the SUSP itself stands in `sp`)
+v35_useq	upc	12	IDLE	=P P2's address (the word behind the park word)
 v35_useq	upc_ab	12	SIMONLY	
 v35_useq	w_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
 v35_useq	wk_b	1	DERIVED	tickB: tick A's result of P2, loaded at the first ce_b
-v35_useq	xq	18	IDLE	P2's X entry
+v35_useq	xq	18	IDLE	=P P2's X entry
 v35_useq	xtab	4608	CONST	
-v35_useq	yq	35	IDLE	P2's Y entry
+v35_useq	yq	35	IDLE	=P P2's Y entry
 v35_useq	ytab	17920	CONST	
-v35_dma	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_dma	ss_i	2	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_dma	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_eu	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_eu	ss_i	2	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_eu	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_bus	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_bus	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_intc	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_intc	ss_i	4	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_intc	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_serial	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it (x2 instances)
-v35_serial	ss_i	3	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it (x2 instances)
-v35_serial	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it (x2 instances)
-v35_sfr	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_sfr	ss_i	6	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_sfr	ss_o	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_sfr	ss_s	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_sfr	ss_si	7	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_sfr	ss_sv	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_tbc	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_tbc	ss_i	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_tbc	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_timer	ss_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_timer	ss_i	3	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_timer	ss_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	m_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	o_i	2	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	o_q	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	o_v	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	rm	1	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	rv	4	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	ss_a	10	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_ss	ss_dout	16	DERIVED	(WO54) the state port's read pipe (the select, the word): no core logic reads it
-v35_intc	pk	1	IDLE	(WO54) the save-state request held: 0 at P2 (cleared by frz)
-v35_intc	pk1	1	IDLE	(WO54) pk a clock later: 1 at P2 (loaded at the park word's ce_a); the first ce_a after the resume loads 0
-v35_useq	pa_q	1	IDLE	(WO54) the park word's flop beside the word: 0 at P2 (ss_x stands)
-v35_useq	pk_w	1	IDLE	(WO54) pk loaded with the word (the controller's pk1): 1 at P2
-v35_ss	frz	1	IDLE	(WO54) the freeze itself: 1 while parked, cleared by the resume
-v35_ss	rq_q	1	HISTORY	(WO54) ss_req as last sampled: the host's level
+v35_ss	m_q	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	o_q	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	rv	4	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ss_a	10	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ss_dout	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_intc	pk	1	IDLE	=0 (WO54) the save-state request held: 0 at P2 (cleared by frz)
+v35_intc	pk1	1	IDLE	=1 (WO54) pk a clock later: 1 at P2 (loaded at the park word's ce_a); the first ce_a after the resume loads 0
+v35_useq	pa_q	1	IDLE	=0 (WO54) the park word's flop beside the word: 0 at P2 (ss_x stands)
+v35_useq	pk_w	1	IDLE	=1 (WO54) pk loaded with the word (the controller's pk1): 1 at P2
+v35_ss	frz	1	IDLE	=1 (WO54) the freeze itself: 1 while parked, cleared by the resume
+v35_ss	rq_q	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
 v35_top	chk_fq	1	SIMONLY	(WO54) +v35_chk: the freeze last clock
 v35_top	chk_ssn	32	SIMONLY	(WO54) +v35_chk count
+v35_sfr	ss_q	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_sfr	ss_ws	24	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	mem	1024	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	mem_q	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	n	10	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	pk	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ra	6	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	sf	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	sm	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	sr	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ss_d	16	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ss_rw	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ss_sh	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	ss_sw	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	st	3	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_ss	w	1	PORT	(WO55) the state port's machinery: runs while parked, no state of the program
+v35_eu	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_bus	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_sfr	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_intc	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_timer	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_tbc	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_serial	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_dma	ss_sh	1	PORT	(WO55) the shift path's enable, the module's local register of v35_ss's ss_shn: 0 outside the park's rotation and the resume's feed
+v35_loader	chk_age	7	SIMONLY	(WO55) +v35_chk: the checks stand down while frozen
+v35_eu	chk_age	7	SIMONLY	(WO55) +v35_chk: the checks stand down while frozen
+v35_queue	chk_age	7	SIMONLY	(WO55) +v35_chk: the checks stand down while frozen
+v35_bus	chk_age	7	SIMONLY	(WO55) +v35_chk: the checks stand down while frozen
+v35_useq	chk_age	7	SIMONLY	(WO55) +v35_chk: the checks stand down while frozen
+v35_top	chk_age	7	SIMONLY	(WO55) +v35_chk: the checks stand down while frozen
+v35_loader	chk_rs	5	SIMONLY	(WO55) +v35_chk: the checks stand down after a resume
+v35_eu	chk_rs	5	SIMONLY	(WO55) +v35_chk: the checks stand down after a resume
+v35_queue	chk_rs	5	SIMONLY	(WO55) +v35_chk: the checks stand down after a resume
+v35_bus	chk_rs	5	SIMONLY	(WO55) +v35_chk: the checks stand down after a resume
+v35_useq	chk_rs	5	SIMONLY	(WO55) +v35_chk: the checks stand down after a resume
+v35_top	chk_rs	5	SIMONLY	(WO55) +v35_chk: the checks stand down after a resume

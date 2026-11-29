@@ -48,6 +48,10 @@ SS_LINE = re.compile(r"v35 ss: park (\d+) requested (\d+) parked (\d+) latency (
 RS_LINE = re.compile(r"v35 ss: resume (\d+) at (\d+)")
 END_MARGIN = 40         # CPU clocks before the END block's OUT that a request may not come in
 RD_LINE = re.compile(r"v35 ss: read (\S+) .*")
+SV_LINE = re.compile(r"v35 ss: saved \S+ at (\d+) total (\d+) trace (\d+)")
+IP_LINE = re.compile(r"v35 ss: idlep (\S+) (\S+)")
+TK_LINE = re.compile(r"v35 ss: take at (\d+)")
+LD_LINE = re.compile(r"v35 ss: loaded \S+ at (\d+) total (\d+) trace (\d+)")
 
 
 def _h(*parts) -> int:
@@ -87,11 +91,18 @@ def parse_err(text: str) -> dict:
     resumes = [int(m[2]) for m in RS_LINE.finditer(text)]
     chk = [ln for ln in text.splitlines() if ln.startswith("v35 chk")]
     rd = [ln for ln in text.splitlines() if ln.startswith("v35 ss: read")]
-    return dict(parks=parks, resumes=resumes, chk=chk, rd=rd)
+    # (WO55) the state file's save / load: (tick, the lane's total count, its trace count)
+    sv = [tuple(map(int, m.groups())) for m in SV_LINE.finditer(text)]
+    ld = [tuple(map(int, m.groups())) for m in LD_LINE.finditer(text)]
+    takes = [int(m[1]) for m in TK_LINE.finditer(text)]
+    # (WO55) the IDLE class's `=P` elements as the run's first park found them
+    idlep = dict(m.groups() for m in IP_LINE.finditer(text))
+    return dict(parks=parks, resumes=resumes, chk=chk, rd=rd, saved=sv, loaded=ld, takes=takes,
+                idlep=idlep)
 
 
 MAP_FILE = ROOT / "fpga/v35s/core/v35/v35_ss_map.tsv"
-FORMAT = 0x5301
+FORMAT = 0x5302
 
 
 def read_map() -> list:
@@ -100,6 +111,8 @@ def read_map() -> list:
         if not ln.strip() or ln.startswith("#") or ln.startswith("index"):
             continue
         i, l, w, e, el = ln.split("\t")
+        if i == "-":            # (WO55) bits of a SAVED element not in the state
+            continue
         rows.append((int(i, 16), int(l), int(w), e, int(el)))
     return rows
 
@@ -333,8 +346,34 @@ def main(argv=None) -> int:
     p.add_argument("--hold", type=int, default=40)
     p.add_argument("--tag", default="-ss")
     p.add_argument("--extra", default="")
+    # (WO55) the proofs (validation/v35s/ss_proofs.py)
+    from . import ss_proofs
+    for cmd in ("roundtrip", "scramble"):
+        q = sub.add_parser(cmd)
+        q.add_argument("--base", required=True, help="the un-parked replays (a replay --output-dir)")
+        q.add_argument("--family", nargs="+")
+        q.add_argument("--per", type=int, default=300)
+        q.add_argument("--all", nargs="*", default=["F24", "F30"])
+        q.add_argument("--seed", default="wo55")
+        q.add_argument("--hold", type=int, default=40)
+        q.add_argument("--jobs", type=int, default=5)
+        q.add_argument("--limit", type=int, default=2_000_000)
+        q.add_argument("--out")
+    q = sub.add_parser("progrt")
+    q.add_argument("module")
+    q.add_argument("names", nargs="*")
+    q.add_argument("--parks", type=int, default=3)
+    q.add_argument("--takes", type=int, default=2)
+    q.add_argument("--seed", default="wo55")
+    q.add_argument("--hold", type=int, default=40)
+    q.add_argument("--jobs", type=int, default=5)
+    q.add_argument("--out")
+    q = sub.add_parser("decode")
+    q.add_argument("file")
     a = ap.parse_args(argv)
-    return {"corpus": corpus, "report": report, "progs": progs}[a.cmd](a)
+    return {"corpus": corpus, "report": report, "progs": progs, "roundtrip": ss_proofs.roundtrip,
+            "scramble": ss_proofs.scramble, "progrt": ss_proofs.progrt,
+            "decode": ss_proofs.decode}[a.cmd](a)
 
 
 if __name__ == "__main__":

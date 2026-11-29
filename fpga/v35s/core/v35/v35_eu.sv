@@ -165,11 +165,16 @@ module v35_eu
     input  wire [6:0]  oc_wa,
     input  wire [1:0]  oc_be,
     input  wire [15:0] oc_wd,
-    // (work order 54) save state: the state port's index (v35_ss, registered) and this module's
-    // word (the PSW at 001h, tmpa, the restart PC, at 002h; a register, 0 for any other index)
-    input  wire [9:0]  ss_a,
-    output reg  [15:0] ss_q
+    // (work order 55) save state: the shift path (v35_ss): its enable (frozen only), this
+    // segment's input and output ({psw, ta}: the PSW and tmpa, the restart PC, loaded in place)
+    input  wire        ss_shn,
+    input  wire        ss_ci,
+    output wire        ss_co
 );
+    // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
+    // of the net a module, the enable's fan-out local
+    reg         ss_sh = 1'b0;
+    always @(posedge clock) ss_sh <= ss_shn;
     // ------------------------------------------------------------ registered state
     // (F3b) N/S as last sampled: every fabric clock, no enable (the pin's sampler; (step C) moved
     // in from v35_top, its only reader the PSW's MD here)
@@ -952,6 +957,9 @@ module v35_eu
     assign ps_base = {ps, 4'd0};
 
     // ------------------------------------------------------------ the end of the clock (ce_a)
+    // (WO55) the save state's shift path through this module: {psw, ta}, psw's bit 15 the tail
+    wire [31:0] ss_cv = {psw, ta};
+    assign ss_co = ss_cv[31];
     always_ff @(posedge clock) begin
         if (!reset_n) begin
             psw <= {ns, 15'h7002};      // (F3b) MD from N/S at reset (the data book)
@@ -1157,7 +1165,8 @@ module v35_eu
                 psw[5] <= flag_d[1];
                 psw[3] <= flag_d[0];
             end
-        end
+        end else if (ss_sh)
+            {psw, ta} <= {ss_cv[30:0], ss_ci};      // (WO55) the save state's shift path
     end
     function automatic logic [15:0] seg_merge(input logic [15:0] old);
         seg_merge = {oc_be[1] ? oc_wd[15:8] : old[15:8],
@@ -1180,26 +1189,6 @@ module v35_eu
     assign psw_ie_r = psw[V35_PSW_IE];
     assign psw_brk = psw[8];
 
-    // (work order 54) the state port's read side: the select registered from the index, then the
-    // word (v35_ss_map.tsv); no core logic reads either
-    reg        ss_v = 1'b0;
-    reg  [1:0] ss_i = 2'd0;
-    logic [15:0] ss_wd;
-    always_comb begin
-        ss_wd = 16'd0;
-        case (ss_i)
-            2'd1: ss_wd = psw;
-            2'd2: ss_wd = ta;
-            default: ;
-        endcase
-    end
-    initial ss_q = 16'd0;
-    always @(posedge clock) begin
-        ss_v <= ss_a[9:2] == 8'd0;
-        ss_i <= ss_a[1:0];
-        ss_q <= ss_v ? ss_wd : 16'd0;
-    end
-
     wire unused = &{1'b0, sa[6], sb[6], word_nx, fmt_nx, sa_n[6], sb_n[6], dh, fmt, mul_n.acc[16], q32[31:16], word, op};
 
 `ifndef SYNTHESIS
@@ -1216,15 +1205,29 @@ module v35_eu
     reg chk_on = 1'b0;
     integer chk_n = 0;
     initial chk_on = $test$plusargs("v35_chk");
+    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
+    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
+    // front end's registers: the class file's DERIVED exit / flush)
+    reg [6:0] chk_age = 7'd0;
+    reg [4:0] chk_rs = 5'd31;
     always @(posedge clock) begin
-        if (chk_on && (weff !== wf(word.wid, fmt.w) || sz !== (sigma == 16'd0)) && reset_n) begin
+        chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
+        if (reset_n && chk_age == 7'd127)
+            chk_rs <= 5'd0;
+        else if (ce_a && chk_rs != 5'd31)
+            chk_rs <= chk_rs + 5'd1;
+    end
+    wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
+    always @(posedge clock) begin
+        if (chk_ck && (weff !== wf(word.wid, fmt.w) || sz !== (sigma == 16'd0)) && reset_n) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: eu: the registered width off the word at %0t", $time);
         end
     end
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        if (chk_ck && reset_n && ce_a) begin
             if (x_b !== x_l || y_b !== y_l || mf_b !== mf_q || mfn_b !== mf_f || segv_b !== segv_e) begin
                 chk_n = chk_n + 1;
                 if (chk_n <= 20)
@@ -1248,19 +1251,19 @@ module v35_eu
     // (K executes): never on the pins before its datum; (qprobe round 16) a MEMWD post is on the
     // word before K (req_v_nx's unarmed term above reads it so)
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a && post && word.bus == BQ_MEMWD && !k_nx) begin
+        if (chk_ck && reset_n && ce_a && post && word.bus == BQ_MEMWD && !k_nx) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: eu: a MEMWD post not followed by K at %0t", $time);
         end
         // (qprobe round 18, A1) the announcement ends at its post, inside the routine: a second
         // reserving word, or an E word, while it stands is reported
-        if (chk_on && reset_n && ce_a && rq_rs && ex_b && (word.bus == BQ_RSV || word.e)) begin
+        if (chk_ck && reset_n && ce_a && rq_rs && ex_b && (word.bus == BQ_RSV || word.e)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: eu: a reservation not ended by its post at %0t", $time);
         end
-        if (chk_on && reset_n && ce_a && ack_b && rq_un && !(ex_b && k_cur)) begin
+        if (chk_ck && reset_n && ce_a && ack_b && rq_un && !(ex_b && k_cur)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: eu: an unarmed write granted before its datum at %0t", $time);
@@ -1270,7 +1273,7 @@ module v35_eu
     // word that loads OPRW, and while an unarmed write stands it is exactly that
     wire        k_word = word.d1 == MD_OPRW || word.d2 == MD_OPRW;
     always @(posedge clock) begin
-        if (chk_on && reset_n && (p_q !== (word.bus != BQ_NONE && word.bus != BQ_RSV)
+        if (chk_ck && reset_n && (p_q !== (word.bus != BQ_NONE && word.bus != BQ_RSV)
                                   || (k_q && !k_word) || (rq_un && k_q !== k_word))) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)

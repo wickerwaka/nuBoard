@@ -181,11 +181,17 @@ module v35_bus
     output wire        read_write,
     output reg         refrq_n,
     input  wire [15:0] data_in,
-    // (work order 54) save state: the state port's index (v35_ss, registered) and this unit's word
-    // (003h bits 11:5: the timer grid's phase and the hold bits; a register, 0 for any other index)
-    input  wire [9:0]  ss_a,
-    output reg  [15:0] ss_q
+    // (work order 55) save state: the shift path (v35_ss): its enable (frozen only), this
+    // segment's input and output ({gph, hold} then {hold_e, hk, hlda_n}: the timer grid's phase and
+    // the hold bits; a load leg behind each register's own enable, none on the grant)
+    input  wire        ss_shn,
+    input  wire        ss_ci,
+    output wire        ss_co
 );
+    // (WO55) the shift path's enable, a local register of v35_ss's next value (`ss_shn`): one load
+    // of the net a module, the enable's fan-out local
+    reg         ss_sh = 1'b0;
+    always @(posedge clock) ss_sh <= ss_shn;
     function automatic logic [2:0] rf_len(input logic [1:0] rfw);   // 3 + RFM.RFW
         case (rfw)
             2'd0: rf_len = 3'd3;
@@ -932,8 +938,13 @@ module v35_bus
             hold <= hrq || !hlda_n;
             // (WO31) the divide-by-six runs from reset, every CPU clock
             gph <= gph == 3'd5 ? 3'd0 : gph + 3'd1;
-        end
+        end else if (ss_sh)
+            {gph, hold} <= {gph[1:0], hold, ss_ci};     // (WO55) the save state's shift path
     end
+    // (WO55) the shift path through this unit: {gph, hold} (gph's bit 2 into hold_e), then
+    // {hold_e, hk, hlda_n} (hold_e's bit the tail)
+    wire        ss_c1 = gph[2];
+    assign ss_co = hold_e;
 
     // ------------------------------------------------ (consol) the write datum
     // (step D's write datum latch, wd_r / wd_w, captured at B2, is gone) The EU's request datum
@@ -1117,7 +1128,8 @@ module v35_bus
                 hold_e <= hold;
                 hk <= hold_e && hold && hrq && !busy && !p2_v;
                 hlda_n <= !(hk && hold && hrq && !busy && !p2_v);
-            end
+            end else if (ss_sh)
+                {hold_e, hk, hlda_n} <= {hk, hlda_n, ss_c1};    // (WO55) the shift path
             // (F4c) a DMA transfer's cycle: DMAAK's and TC's windows
             if (ce_mid) begin
                 dk <= pins && n_dk && n_pos != n_len - 3'd1;
@@ -1279,10 +1291,24 @@ module v35_bus
     reg chk_on = 1'b0;
     integer chk_n = 0;
     initial chk_on = $test$plusargs("v35_chk");
+    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
+    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
+    // front end's registers: the class file's DERIVED exit / flush)
+    reg [6:0] chk_age = 7'd0;
+    reg [4:0] chk_rs = 5'd31;
+    always @(posedge clock) begin
+        chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
+        if (reset_n && chk_age == 7'd127)
+            chk_rs <= 5'd0;
+        else if (ce_a && chk_rs != 5'd31)
+            chk_rs <= chk_rs + 5'd1;
+    end
+    wire chk_ck = chk_on && chk_age < 7'd64 && chk_rs >= 5'd24;
     // (MX5c) every fabric clock: the expanded grant against the direct form, the pins' selected
     // values against the update from it
     always @(posedge clock) begin
-        if (chk_on && reset_n && (gn !== gnt_x || pn_x !== (ce_e ? pin_f(gn) : ph) || fr !== fr_x)) begin
+        if (chk_ck && reset_n && (gn !== gnt_x || pn_x !== (ce_e ? pin_f(gn) : ph) || fr !== fr_x)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: bus: the expanded grant differs from the direct form at %0t",
@@ -1292,7 +1318,7 @@ module v35_bus
     // (consol) the request datum where the B2 latch was read: the pair's second half's drive
     // and an on-chip store's write
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a && dp_v && dp_half == 2'd2 && req_data[15:8] !== wd_r[15:8]) begin
+        if (chk_ck && reset_n && ce_a && dp_v && dp_half == 2'd2 && req_data[15:8] !== wd_r[15:8]) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: bus: the request datum differs from its B2 capture at %0t", $time);
@@ -1305,7 +1331,7 @@ module v35_bus
     reg  [15:0] ld_d = 16'd0;
     reg         ld_w = 1'b0, ld_v = 1'b0;
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        if (chk_ck && reset_n && ce_a) begin
             if (ld_v && eu_dlv) begin
                 ld_v <= 1'b0;
                 if (req_data !== ld_d || req_width !== ld_w || ld_d !== wd_r || ld_w !== wd_w) begin
@@ -1333,7 +1359,7 @@ module v35_bus
     wire [2:0]  x_blen = gn.sfr ? bl_sfr : k_io(gn.kind) ? bl_io : wlen(wfld(wtc, wblk(g_addr[19:17])));
     wire        x_rdy = !gn.sfr && rdy_en && (k_io(gn.kind) ? wf_io : wfld(wtc, wblk(g_addr[19:17]))) == 2'd3;
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_b && gn.start && (gn.blen !== x_blen || gn.rdy !== x_rdy)) begin
+        if (chk_ck && reset_n && ce_b && gn.start && (gn.blen !== x_blen || gn.rdy !== x_rdy)) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: bus: the granted cycle's waits differ from its address's field at %0t (fetch %0d addr %h len %0d/%0d)",
@@ -1342,14 +1368,14 @@ module v35_bus
     end
     // (step D) the pins' B2 (dp_v at ce_a, not the pair's second half) is a latch capture
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a && dp_v && dp_half != 2'd2 && !wd_cap) begin
+        if (chk_ck && reset_n && ce_a && dp_v && dp_half != 2'd2 && !wd_cap) begin
             chk_n = chk_n + 1;
             if (chk_n <= 20)
                 $display("v35 chk: bus: a write's B2 without the datum latch's capture at %0t", $time);
         end
     end
     always @(posedge clock) begin
-        if (chk_on && reset_n && ce_a) begin
+        if (chk_ck && reset_n && ce_a) begin
             if (g_start_b !== g_start) begin
                 chk_n = chk_n + 1;
                 if (chk_n <= 20)
@@ -1438,15 +1464,6 @@ module v35_bus
         end
     end
 `endif
-
-    // (work order 54) the state port's read side (v35_ss_map.tsv): the select, then the word; no
-    // logic of the unit reads either
-    reg        ss_v = 1'b0;
-    initial ss_q = 16'd0;
-    always @(posedge clock) begin
-        ss_v <= ss_a == 10'd3;
-        ss_q <= ss_v ? {4'd0, hlda_n, hk, hold_e, hold, gph, 5'd0} : 16'd0;
-    end
 
     wire unused = &{1'b0, ce_b, n_addr, n_width, fetch_req_b};   // (fetch_req_b: the chk's)
 endmodule

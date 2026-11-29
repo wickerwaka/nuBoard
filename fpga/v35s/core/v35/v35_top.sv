@@ -74,11 +74,13 @@ module v35_top
     input  wire        tt_we,
     input  wire [7:0]  tt_a,
     input  wire [7:0]  tt_d,
-    // (work order 54) save state (v35_ss; the core README "Work order 54"): hold ss_req high to
-    // park the core; ss_parked rises when it is frozen; ss_req low resumes it. While parked the
-    // state port reads the state word at ss_addr (v35_ss_map.tsv) on a clock of ss_rd, the word on
-    // ss_dout with ss_valid four fabric clocks later; ss_din / ss_we (writes) are taken and not yet
-    // used. Tie ss_req, ss_rd and ss_we low where save state is not used
+    // (work order 54) save state (v35_ss; the core README "Work order 54" / "Work order 55"):
+    // hold ss_req high to park the core; ss_parked rises when it is frozen and its state is in the
+    // state port; ss_req low resumes it (the port's words loaded back first). While parked the
+    // state port reads the word at ss_addr (v35_ss_map.tsv) on a clock of ss_rd, the word on
+    // ss_dout with ss_valid four fabric clocks later, and writes ss_din at ss_addr on a clock of
+    // ss_we (a word a clock either way). Tie ss_req, ss_rd and ss_we low where save state is not
+    // used
     input  wire        ss_req,
     output wire        ss_parked,
     input  wire [9:0]  ss_addr,
@@ -140,7 +142,7 @@ module v35_top
                  .dkt(b_dkt), .dm_v,
                  .dm_go, .dm_ch, .dm_in, .dm_out, .dm_w, .dm_ps, .dm_pd,
                  .hrq(b_hrq), .hlda_n(b_hlda_n), .rdy_en(b_rdy_en), .rdy_lv(b_rdy_lv),
-                 .x_stop, .st_nm, .ss_a, .ss_q(q_sfr));
+                 .x_stop, .st_nm, .ss_shn, .ss_ci(ci_sfr), .ss_co(co_sfr), .ss_a, .ss_d, .ss_sw, .ss_q(q_st));
 
     // ---------------------------------------------------------------- CPU clock
     // (work order 36) the divider is a free-running X1/8 count from reset: `x_count` counts every
@@ -158,9 +160,14 @@ module v35_top
     // middle while frozen, so no ce_a, ce_b, ce_e or ce_mid; the CPU clock's phase against the
     // count stands as it was (the first enable after the resume is the ce_b that was due)
     wire frz;
-    // (work order 54) the state port's index (v35_ss, registered) and the modules' words
+    // (work order 55) save state (v35_ss): the shift path's enable, each segment's input and output
+    // (v35_ss passes each segment's output to the next's input; this block's {pck, x_count} is the
+    // last segment), the state port's index, datum and write strobes to the arrays, the byte
+    // store's word
+    wire        ss_sh, ss_shn, ci_eu, ci_bus, ci_intc, ci_sfr, ci_top, co_eu, co_bus, co_intc, co_sfr;
     wire [9:0]  ss_a;
-    wire [15:0] q_eu, q_bus, q_intc, q_sfr;
+    wire [15:0] ss_d, q_st;
+    wire        ss_rw, ss_sw;
     reg [2:0] x_count = 3'd0;
     reg [1:0] pck = 2'd2;
     wire [2:0] x_last = pck == 2'd0 ? 3'd1 : pck == 2'd1 ? 3'd3 : 3'd7;
@@ -175,7 +182,8 @@ module v35_top
             x_count <= x_count + 1'b1;
             if (x_count == 3'd0)
                 pck <= prc[1:0];
-        end
+        end else if (ss_sh)
+            {pck, x_count} <= {pck[0], x_count, ci_top};    // (WO55) the save state's shift path
     end
 
     // ---------------------------------------------------------------- the reset exit
@@ -391,7 +399,7 @@ module v35_top
         .oc_we, .oc_wa, .oc_be, .oc_wd,
         .a0(c_a0), .a19(c_a19), .a18_ube(c_a18_ube), .mux_address(c_mux_address),
         .data_out(c_data_out), .mreq_n(c_mreq_n), .mstb_n(c_mstb_n), .iostb_n(c_iostb_n),
-        .read_write(c_read_write), .refrq_n(c_refrq_n), .data_in, .ss_a, .ss_q(q_bus)
+        .read_write(c_read_write), .refrq_n(c_refrq_n), .data_in, .ss_shn, .ss_ci(ci_bus), .ss_co(co_bus)
     );
 
     // ---------------------------------------------------------------- the queue
@@ -469,7 +477,7 @@ module v35_top
         .opr_rdy, .rq_busy, .c_sgn, .c_dtrap, .c_xc, .c_snz, .c_f1, .c_dn, .rb_lo, .sig_lo,
         .flush_off, .ps_base,
         .psw_f, .flag_we, .flag_d,
-        .oc_we, .oc_wa, .oc_be, .oc_wd, .ss_a, .ss_q(q_eu)
+        .oc_we, .oc_wa, .oc_be, .oc_wd, .ss_shn, .ss_ci(ci_eu), .ss_co(co_eu)
     );
 
     // ---------------------------------------------------------------- (F3) the interrupt controller
@@ -482,23 +490,25 @@ module v35_top
         .x_disp, .x_tki, .x_end, .x_nb, .x_nbi, .halted, .w_stop, .x_stop,
         .iack(x_ivec), .fint(x_fint),
         .int_on, .ie(psw_ie), .ie_r(psw_ie_r), .brk(psw_brk), .pf_set, .pf_pre, .ms_b, .ms_end, .dm_go, .dm_v, .dm_ch,
-        .ss_req, .frz, .pk, .ss_a, .ss_q(q_intc),
+        .ss_req, .frz, .pk, .ss_shn, .ss_ci(ci_intc), .ss_co(co_intc),
         .igo, .sgo, .wake(h_wake), .take_d, .dm_rs, .dm_smp, .tk_dm, .ms_hlt,
         .tk_ms, .ms_ch, .ms_mode, .ms_dir, .ms_clr, .tk_bs, .tk_lv, .tk_int,
         .ic_if, .ispr, .tk_vec, .st_nm
     );
 
     // ---------------------------------------------------------------- (WO54) save state: the freeze
+    // (WO55) the shift path and the state port
     v35_ss ss (
         .clock, .reset_n(core_reset_n), .ce_a, .ss_req, .x_park, .frz, .ss_parked,
-        .ss_addr, .ss_din, .ss_we, .ss_rd, .ss_dout, .ss_valid, .ss_a, .x_count, .pck,
-        .q_eu, .q_bus, .q_intc, .q_sfr, .oc_rd
+        .ss_addr, .ss_din, .ss_we, .ss_rd, .ss_dout, .ss_valid,
+        .ss_sh, .ss_shn, .ci_eu, .ci_bus, .ci_intc, .ci_sfr, .ci_top, .co_eu, .co_bus, .co_intc, .co_sfr,
+        .co_top(pck[1]), .ss_a, .ss_d, .ss_rw, .ss_sw, .oc_rd, .q_st
     );
 
     // ---------------------------------------------------------------- the register RAM
     v35_regram regram (
         .clock, .ce_a, .ce_b, .ra_next, .ra_early, .rb_early, .wa_en, .wa_addr, .wa_be, .wa_data, .ra_data, .rb_next, .rb_data,
-        .oc_ra(sfr_a[7:1]), .oc_rd, .oc_we, .oc_wa, .oc_be, .oc_wd, .frz, .ss_a(ss_a[6:0])
+        .oc_ra(sfr_a[7:1]), .oc_rd, .oc_we, .oc_wa, .oc_be, .oc_wd, .frz, .ss_a(ss_a[6:0]), .ss_d, .ss_rw
     );
     // ---------------------------------------------------------------- refresh (not served)
     wire rf_pending, rf_load;
@@ -545,8 +555,22 @@ module v35_top
     reg chk_ob = 1'b0;
     integer chk_obn = 0;
     initial chk_ob = $test$plusargs("v35_chk");
+    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
+    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
+    // front end's registers: the class file's DERIVED exit / flush)
+    reg [6:0] chk_age = 7'd0;
+    reg [4:0] chk_rs = 5'd31;
     always @(posedge clock) begin
-        if (chk_ob && core_reset_n && ce_a
+        chk_age <= ce_a ? 7'd0 : (chk_age == 7'd127 ? 7'd127 : chk_age + 7'd1);
+        if (core_reset_n && chk_age == 7'd127)
+            chk_rs <= 5'd0;
+        else if (ce_a && chk_rs != 5'd31)
+            chk_rs <= chk_rs + 5'd1;
+    end
+    wire chk_obk = chk_ob && chk_age < 7'd64 && chk_rs >= 5'd24;
+    always @(posedge clock) begin
+        if (chk_obk && core_reset_n && ce_a
             && queue.ob !== $signed({2'b00, queue.cnt}) + $signed({loader.oadj_ref[3], loader.oadj_ref})) begin
             chk_obn = chk_obn + 1;
             if (chk_obn <= 20)
@@ -561,7 +585,7 @@ module v35_top
     integer chk_ttn = 0;
     wire [7:0] chk_raw = (loader.opop_b || loader.mpop_b) ? loader.sb1_b : loader.sb0_b;
     always @(posedge clock) begin
-        if (chk_ob && core_reset_n && ce_a && loader.sload_b && !loader.flush_b
+        if (chk_obk && core_reset_n && ce_a && loader.sload_b && !loader.flush_b
             && loader.s_nb !== (eu.psw[15] ? chk_raw : queue.tt0[chk_raw])) begin
             chk_ttn = chk_ttn + 1;
             if (chk_ttn <= 20)
@@ -579,7 +603,7 @@ module v35_top
     // at the ce_b after the landing ce_a, the SFR page's at it)
     integer chk_oln = 0;
     always @(posedge clock) begin
-        if (chk_ob && core_reset_n && ce_a && x_disp
+        if (chk_obk && core_reset_n && ce_a && x_disp
             && (bus.sfr_open || (bus.g_ocmem && bus.g_kind_b == K_WRITE))) begin
             chk_oln = chk_oln + 1;
             if (chk_oln <= 20)
@@ -597,7 +621,7 @@ module v35_top
     integer chk_ssn = 0;
     always @(posedge clock) begin
         chk_fq <= frz;
-        if (chk_ob && frz && !chk_fq
+        if (chk_obk && frz && !chk_fq
             && (bus.c_valid || bus.d_v || bus.p2_v || bus.g_start_b || bus.sfr_open || bus.oc_first
                 || bus.oc_we || bus.oc_rdgo || bus.pend || queue.inflight || queue.discard || queue.fdb
                 || eu.rq_busy || eu.rq_un || eu.rq_rs || !q_susp)) begin

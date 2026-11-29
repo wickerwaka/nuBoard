@@ -10483,3 +10483,57 @@ Function only: silicon has no save state. With `ss_req` low no landed microword'
 - **Simulation.** `+v35_ss_rd=R` (the harness): at each park every index is read R times, one a clock, the
   words and every register the map names printed; validation/v35s/sstate.py compares them (each word against
   the map's fields of the registers; the copies against each other; the passes against each other).
+
+## Work order 55: save state, the write path, restore, the proofs, timing recovery
+
+Function only: silicon has no save state. With `ss_req` low no landed word or register moves.
+
+- **The shift path (v35_ss `ss_sh`).** The saved registers outside the two arrays (555 bits: the PSW and
+  tmpa in v35_eu; the grid phase and hold bits in v35_bus; v35_intc's 124; v35_sfr's own PRC / RFM / WTC /
+  IDB / SBF / CLKOUT / TOUT copy / HLDRQ's two stages; the timer, the time base,
+  the two serial channels, DMA; v35_top's {PCK, X1 count}) form one shift path: on a fabric clock with
+  `ss_sh` (only while frozen) each takes its neighbour's value, a load leg behind its own enable (`else if
+  (ss_sh)`): no ce_a, ce_b or raw-clock term runs while frozen, and no load leg sits on the grant, the ROM
+  address or the delivery chain. v35_ss passes each segment's output to the next segment's input (eu, bus,
+  intc, sfr, top) and back. It is a register to the next through one select: no combinational chain.
+- **Park / parked / resume.** At the freeze the path is rotated once whole (555 fabric clocks, tail fed
+  back): v35_ss packs the bits 16 a word into a shadow block RAM (words 001h-023h); then `ss_parked` rises.
+  While parked the port reads and writes at random, a word a clock, `ss_valid` four clocks behind `ss_rd`:
+  the shadow RAM, the register RAM through port C (read as in work order 54; written through the on-chip
+  side of its one write port, every copy, the EU's side untouched) and the SFR byte store's 44 live bytes
+  (100h-115h, written through the store's own byte nets `ss_dl` / `ss_dh` with no store strobe: no side
+  effect) and the port pins' keeper bits (116h-117h). The pin register holds while the path moves (no
+  output pin moves while parking or resuming: TxD, SCK, RSCK, TOUT, CLKOUT and /HLDAK reach the pins only
+  through it); the port bytes' pin copies (`op*`) are re-derived from the byte store on each shift clock. `ss_req` low: the path is shifted once whole with the shadow RAM's words fed in (as read, or as
+  the host wrote them), then `frz` drops; the first enable is the ce_b that was due. Writes outside the
+  parked state are ignored; 000h (5302h) is read-only; unlisted indexes read 0.
+- **The map, version 2 (v35_ss_map.tsv, written by validation/v35s/ss_map.py).** 000h format 5302h; 001h-023h
+  the path from its tail (word 001h bit 15 = pck[1]); 080h-0FFh the register RAM; 100h-115h the byte store's
+  live bytes (v35_sfr SS_STO / SS_STM); 116h-117h the pins' keeper bits. '-' rows name the bits of SAVED registers not in the state
+  (constant, or read by no logic: the bytes whose function register lives elsewhere, the IC registers'
+  IF copies, the pins always driven or constant). The unittest checks the file against the generator, the
+  path's length against v35_ss's SS_LEN, the byte list against v35_sfr's.
+- **Classes.** New class PORT (the state port's own machinery). STOP's st_c / st_rel / stp / st_nm and
+  CLKOUT's ck_sc / ck_off are IDLE 0 (no park in STOP). IDLE rows carry their value (`=V`, or `=P`: one value
+  at every park); the harness checks each at every park (`v35 chk`).
+- **The host's restore sequence.** Hold the core in reset; raise `ss_req`; release reset; wait for
+  `ss_parked` (the park at the first instruction's dispatch: 27 CPU clocks after the reset exit, then the
+  555-clock rotation); write the words (001h-023h, 080h-0FFh, 100h-117h); restore external memory (no bus
+  cycle runs while parked); present the input pins of the save; drop `ss_req`. The core resumes 557 fabric
+  clocks later. A save is: raise `ss_req`, wait `ss_parked`, read the words (and memory), drop `ss_req`.
+- **Simulation (fpga/v35s/v35s_harness.sv).** `+v35_ss_save=F` / `+v35_ss_load=F` (the state file: words,
+  the lane's memory, the harness's environment), `+v35_ss_wb` / `+v35_ss_scr=S` (the write-back reference
+  and the scramble), the generated tasks (validation/v35s/ss_gen.py). Proofs: validation/v35s/ss_proofs.py
+  (sstate roundtrip / scramble / progrt).
+- **What the scramble proof changed.** Per element (559 elements and bit fields, eight runs each) only
+  v35_eu's `p_q` (the standing word's POST flop) changed a run: P2 reads its own flop on the first ce_a
+  after the resume. `p_q` and `k_q` are IDLE 0 now (they were DERIVED). Every other DERIVED register
+  proved dead or re-derived; the `+v35_chk` consistency checks of v35_loader, v35_eu, v35_queue, v35_bus,
+  v35_useq and v35_top stand down while frozen (no ce_a for 64 fabric clocks out of reset) and for 24 CPU
+  clocks after the resume (to the exit's FLUSH), simulation only (`chk_age`, `chk_rs`).
+- **The harness's read-back.** After a load (+v35_ss_load) or a write-back (+v35_ss_wb / +v35_ss_scr) the
+  harness reads every index again and prints `v35 chk` for a word that differs from the one written (it
+  found two faults in the byte store's write side, fixed: an alias of 120h-13Fh onto 100h-11Fh and the live
+  bits outside the store's write mask). In a run that loads no state it also prints `v35 chk` when an output
+  pin moves while frozen (the program sets' round trip found the pin keepers rotating with the path and the
+  pin recorder's queue overflowing in f4_dma: hence the held pin register above).
