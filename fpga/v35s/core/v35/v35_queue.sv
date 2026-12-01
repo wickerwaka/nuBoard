@@ -1,66 +1,18 @@
 `timescale 1ns/1ps
 
-// V35S core v2: the prefetch queue as a simple machine (docs/v35s-queue-strategy.md, Q1;
-// (step D) docs/v35s-core-v2-interfaces.md 3.2: a self-contained FIFO).
+// V35 prefetch queue: a self-contained byte FIFO.
 //
-// Six storage bytes, a stored count, a prefetch pointer, the head byte's address and a request
-// line. The queue knows nothing of forms, classes, rows
-// or the execution unit's steps: the decoder pops the bytes it takes (`pop_n`: the storage is
-// freed, the window moves on), flushes the queue on a transfer (the new stream's offset) and
-// suspends prefetching; the bus unit samples the request line at its decision point (once a
-// clock, at the end of tick A) and reports a fetch's start and its word's delivery.
+// The decoder pops bytes from the head (`pop_n`), flushes the queue on a transfer (loading the
+// new stream's offset) and can suspend prefetching. The bus unit samples `fetch_req` once a
+// clock, at the end of tick A, and reports a fetch's start (`fetch_go`) and its word's delivery
+// (`dlv_v`). An odd fetch address fetches the whole word and drops the low byte.
 //
-//   fetch_req   (qprobe rules 1, 2; consol) the request line, a level: the occupancy (the
-//               queue's own count `ob` of the bytes fetched and not released, this clock's
-//               delivery added, this clock's releases `rls` taken) at most 4; low on a flush and
-//               the four clocks after it (rule 5: the target's fetch starts five clocks after the
-//               flush), and while suspended. The five-held continuation (at most 5 on the clock
-//               after a fetch's last clock: lv_q.r5), the give-way and HALT's stop (rule 11) are
-//               the bus unit's (the pace). Replaces (E1 M2) below: the line reads this clock's
-//               releases, not the registered count.
-//   (was)       the request line, a level: room for a word and not suspended. (E1) The room is
-//               the queue's own count as it stands at the start of the clock: the bytes it holds
-//               (this clock's delivery included, this clock's pops not) plus 2 for a word in
-//               flight, at most QUEUE_BYTES - 2 (the six storage bytes: a word issued now always
-//               has its two places in the storage). Two mechanisms, each one definition:
-//               (E1 M1) the queue is six bytes: nothing beyond the storage counts as room
-//               (the V30's measured geometry, biu_model.md exp 1: depth never above 6, no
-//               fetch started at 5); (E1 M2) the line is formed from the registered count, so
-//               a pop's room reaches the bus unit's decision on the next clock (a pipeline
-//               stage between the queue's read side and the bus unit's request input)
-//   fetch_addr  {PS, 0} + pfp with the 16-bit wrap (on a flush's clock the old stream's: qprobe round 16);
-//               an odd pfp (an odd transfer target) fetches its word and drops the low byte
-//   vb0, vb1,   the head window and the stored count, this clock's delivery bypassed (S1
-//   avail       before the pop)
-//   hip         (step D) the head byte's offset in PS: the next byte the decoder pops (the
-//               instruction pointer's source), counted by the pops, loaded by a flush
+// The request line is driven from the occupancy `ob` (bytes fetched and not yet released by the
+// loader): it is up while the occupancy after this clock's releases is at most 4, and held low on
+// a flush, for the four clocks after it, and while suspended.
 //
-// (E2) The latch is gone: with the six-byte room (E1 M1) a seventh byte is never held, so the
-// latch (`lat`, `lat_byte`, `lat_t`: the window's seventh byte) never loaded; it is removed with
-// the loader's head-select candidates that read it (h_lat / h_latv / h_latt) and the latch's
-// next value (latv_nx). `+v35_chk` checks that no more than six bytes are ever held.
-// (Step D) The rule-only room terms are gone: the read / release split (`unrel`: bytes read and
-// still counted until the loader released them), the staging slot's count (`stg`), the
-// delivered word's second byte uncounted on a releasing clock (`unc_a`) and latched there, the
-// latch's hold of the request line (`lat_hold`), the aborted cycle's word in flight, the fitted
-// low hint (`q_low`) and the triple clock's room test (`q_word`).
-//
-// Registered state (widths): q 6x8, cnt 3, pfp 16, hip 16, inflight 1, discard 1, odd 1; the
-// tags q_t 6x6.
-//
-// Two ticks (S7b): tick A (from ce_a) computes the window, the counts after the delivery and
-// tick A's pops (the operand pops, the IR load) and the request line. The ce_a update reads
-// tick A's inputs through the ce_b registers.
-//
-// The ports by kind. The FIFO's own: the fetch port (fetch_req / fetch_addr out; fetch_go
-// accepted, dlv_v the word valid, dlv_data the word in), the read port (vb0 / vb1, avail and
-// hip: the head bytes, how many are valid, the head's address), the pop (`pop_n`, 0 to 2 bytes
-// a clock), the control (flush with the new offset, susp). The fetch in flight is held here as
-// FIFO state: `inflight` (a word owed, the room counts it), `odd` (its parity, the byte the
-// queue drops) and `discard` (a flushed word still owed); the bus unit holds the cycle.
-// Untouched (step E): the tags (dlv_tag in, h_q0t out), the head facts the loader's head select
-// reads (stored, h_q0, h_odd: MX5b), the next values (stored_nx, odd_nx, discard_nx: the
-// sequencer's registered stall through the loader's q_stall_nx).
+// Two ticks: tick A (ce_a) computes the window, the counts after delivery and pops, and the
+// request line; the ce_a update reads tick A's inputs through registers captured at ce_b.
 module v35_queue
     import v35_front_pkg::*;
 (
@@ -69,71 +21,53 @@ module v35_queue
     input  wire        ce_a,
     input  wire        ce_b,
     // the bus unit
-    output wire        fetch_req,
-    output wire [19:0] fetch_addr,
-    input  wire        fetch_go,        // a fetch issued now (S4)
-    input  wire        dlv_v,           // a fetch's word is delivered now (S0)
+    output wire        fetch_req,       // request a fetch (a level, sampled at the end of tick A)
+    output wire [19:0] fetch_addr,      // {PS, 0} + prefetch pointer
+    input  wire        fetch_go,        // a fetch issued now
+    input  wire        dlv_v,           // a fetch's word is delivered now
     input  wire [15:0] dlv_data,
-    // (MX5c) the delivered word's byte tags (high byte's, low byte's): bits stored beside each
-    // byte and kept with it through the storage and the latch, opaque to the queue (the loader
-    // forms and reads them)
+    // the delivered word's byte tags (high byte's, low byte's): stored beside each byte, opaque
+    // to the queue (the loader forms and reads them)
     input  wire [2*QTAG_W-1:0] dlv_tag,
     // the decoder
-    output wire [7:0]  vb0, vb1,
-    output wire [2:0]  avail,
-    output reg  [15:0] hip,             // (step D) the head byte's offset in PS
-    output wire [2:0]  stored,          // (MX0b) the bytes stored (not this clock's delivery):
-                                        //   the word register loads from these
-    // (MX5b) the queue's own registered facts (the loader's head-byte decode reads them before
-    // the head select): the first stored byte, the in-flight word's parity. Registers of the
-    // queue's state, nothing of an instruction
+    output wire [7:0]  vb0, vb1,        // the head window, this clock's delivery bypassed in
+    output wire [2:0]  avail,           // valid bytes in the window, this clock's delivery included
+    output reg  [15:0] hip,             // the head byte's offset in PS (the instruction pointer)
+    output wire [2:0]  stored,          // the bytes stored (not this clock's delivery)
+    // registered queue state read by the loader's head-byte decode: the first stored byte, the
+    // in-flight word's parity
     output wire [7:0]  h_q0,
     output wire        h_odd,
-    output wire [QTAG_W-1:0] h_q0t,     // (MX5c) the first stored byte's tag
-    // (MX5c) the next values of its registers the stall's byte counts read (tick B: what the
-    // coming ce_a loads): the stored count, the in-flight word's parity, the discard of a
-    // flushed word in flight
+    output wire [QTAG_W-1:0] h_q0t,     // the first stored byte's tag
+    // next values (tick B: what the coming ce_a loads) of the stored count, the in-flight word's
+    // parity and the discard of a flushed word in flight
     output wire [2:0]  stored_nx,
     output wire        odd_nx,
     output wire        discard_nx,
-    input  wire [1:0]  pop_n,           // (step C) the pop: bytes leaving the head this clock, 0
-                                        //   to 2 (tick A: an operand pop, the IR load)
+    input  wire [1:0]  pop_n,           // bytes leaving the head this clock, 0 to 2 (tick A)
     input  wire        flush,           // clear the queue, the stream from flush_addr (tick A)
     input  wire [15:0] flush_addr,      // the new stream's offset (the EU's flush target)
-    input  wire [15:0] reset_ip,        // (step D) in reset: the first fetch's offset
+    input  wire [15:0] reset_ip,        // in reset: the first fetch's offset
     input  wire        susp,            // suspend prefetch: the request line held low (tick A)
-    // (qprobe rules 1, 3; consol) the releases: the bytes this clock's word releases from the
-    // occupancy (the loader's count of the word's ro / rl and the ModR/M byte's, tick A). The
-    // queue owns the occupancy (`ob`, below) and every compare on it
+    // the bytes released from the occupancy this clock (tick A)
     input  wire [2:0]  rls,
-    // (consol) the count's compares for the bus unit's pace (v35_front_pkg): this clock's after
-    // its releases (tick A: lv_q) and the next clock's before them (tick B: lv_nx, for either
-    // delivery). The line (fetch_req) is the threshold of 4; the five-held continuation (lv_q.r5),
-    // the give-way and HALT's stop are the bus unit's (round 6 the queue read the boundary, the
-    // request word, the give-way and HALT's stop here)
+    // occupancy compares for the bus unit's pacing: this clock's after its releases (tick A) and
+    // the next clock's before them (tick B), with and without a delivery
     output v35_lvq_t   lv_q,
     output v35_lvn_t   lv_nx,
     input  wire [19:0] ps_base,         // {PS, 0} (after this clock's far transfer)
-    // (work order 29, secure mode) the translation table: 256 bytes, written from the load port
-    // (any fabric clock: tt_we writes tt_d at tt_a), read one tick early at the next clock's two
-    // head bytes. The queue reads it blind: `tq` is the table's reading of the window's first two
-    // bytes (vb0 in [7:0], vb1 in [15:8]), whatever they are; who uses it and when is the
-    // loader's. dlv_nx is the bus unit's datum register's D (done_nx): the delivered word's
-    // bytes as the coming ce_a leaves them in dlv_data
+    // Translation table (secure mode): 256 bytes written from the load port at any fabric clock
+    // (tt_we writes tt_d at tt_a). `tq` is the table's reading of the window's first two bytes
+    // (vb0 in [7:0], vb1 in [15:8]), read one tick early. dlv_nx is the bus unit's datum
+    // register's D: the delivered word as the coming ce_a leaves it in dlv_data
     input  wire [15:0] dlv_nx,
     input  wire        tt_we,
     input  wire [7:0]  tt_a,
     input  wire [7:0]  tt_d,
     output wire [15:0] tq
 );
-    // ((E1 M1) the six-byte room, CAP = QUEUE_BYTES, is replaced by the occupancy's thresholds)
-    // (qprobe rule 1) the storage: seven bytes (the model's six and one). The occupancy (the bytes fetched and not
-    // released) is never above 7 (a fetch starts at most at 5); the bytes stored are that less
-    // the staging register's opcode and the bytes popped and not released, plus at most the one
-    // opcode released and not popped (between N and E, the staging register then full): with
-    // operand bytes owed the staging register is empty and all seven can be the queue's
+    // Storage: seven bytes. The occupancy never exceeds 7 (a fetch starts at most at 5).
     localparam int QN = QUEUE_BYTES + 1;
-    // (step C) the pop as the read count the arithmetic below was written for
     wire [2:0]  rd = {1'b0, pop_n};
 
     // ------------------------------------------------------------ registered state
@@ -144,14 +78,13 @@ module v35_queue
     reg        inflight = 1'b0;
     reg        discard = 1'b0;
     reg        odd = 1'b0;
-    // (MX5c) the bytes' tags: each written with its byte, from the same window position
     reg [QTAG_W-1:0] q_t [0:QN-1];
 
     integer i;
     initial for (i = 0; i < QN; i = i + 1) q[i] = 8'h00;
     initial for (i = 0; i < QN; i = i + 1) q_t[i] = '0;
 
-    // ------------------------------------------------------------ S1: the delivery
+    // ------------------------------------------------------------ the delivery
     wire       arrive = dlv_v && !discard;
     wire [7:0] a0 = odd ? dlv_data[15:8] : dlv_data[7:0];
     wire [7:0] a1 = dlv_data[15:8];
@@ -175,7 +108,6 @@ module v35_queue
         else
             seqb = a1;
     endfunction
-    // (MX5c) the tag of the window's byte k (seqb's choice)
     function automatic logic [QTAG_W-1:0] seqt(input logic [3:0] k);
         if (k < {1'b0, cnt})
             seqt = q_t[k[2:0]];
@@ -188,47 +120,28 @@ module v35_queue
     assign vb1 = seqb(4'd1);
 
     // ------------------------------------------------------------ tick A: the request line
-    // (E1 M2) The occupancy at the start of the clock: the window (this clock's delivery in)
-    // plus 2 for a word in flight (a fetch issued on an earlier clock whose word is not
-    // delivered now); this clock's pops are not read (their room is seen on the next clock).
-    // The line is up while that is at most CAP - 2 (a flush empties the queue: only a word in
-    // flight counts). Registers only: the decoder's pop is no longer on the request line
-    // (qprobe rules 1, 2) the occupancy after this clock's releases against the threshold: 4,
-    // or 5 on the clock after a fetch's last clock when no dispatch word executes (a fetch in
-    // flight holds the bus: the line is read on a free bus only); none during the flush wait
-    reg  [2:0] flw = 3'd0;              // (qprobe rule 5) the clocks of the flush wait left
-    // (consol) The occupancy is the queue's own register: `ob`, the bytes fetched and not
-    // released, this clock's delivery not yet counted (two's complement). Each clock it gains the
-    // delivered bytes and loses the releases; a flush empties it. (Round 6 formed it from the
-    // window and the loader's `oadj`: the bytes taken out of the queue and not released, which
-    // the loader counted from the pops; the pops move bytes between the two and cancel. The
-    // loader's dispatch-time reset of its part, a correction for releases off the pops, never
-    // acted: `+v35_chk` compares ob with the window and the loader's reference every clock.)
+    reg  [2:0] flw = 3'd0;              // clocks of the post-flush wait left
+    // The occupancy: bytes fetched and not released, this clock's delivery not yet counted (two's
+    // complement). Each clock it gains the delivered bytes and loses the releases; a flush
+    // empties it.
     reg  signed [4:0] ob = 5'sd0;
     wire signed [4:0] n_ab = {2'b00, n_arr};
 `ifndef SYNTHESIS
-    wire signed [4:0] occ = ob + n_ab - $signed({2'b00, rls});      // (the reference's and qdbg's)
+    wire signed [4:0] occ = ob + n_ab - $signed({2'b00, rls});
 `endif
-    // (qprobe rules 1, 2) the line: the count after this clock's releases at most 4; at most 5
-    // on the clock after a fetch's last clock (lv_q.r5) when the bus unit allows the
-    // continuation (no dispatch word executes now and no request word executed on the last
-    // clock: REQ_PRI); none during the flush wait or while suspended
-    // (qprobe round 16, spec 12 C1; the model's FLUSH_B2B / FLUSH_GAP) the flush's own clock: the
-    // back-to-back fetch the five-held continuation would start there (a word delivered now, five
-    // or fewer held after this clock's releases) is still made, from the old stream's offset; its
-    // word is discarded (`fdb`: a flushed stream's back-to-back fetch in flight, the line low
-    // while it runs) and the target's fetch waits three clocks after its delivery (flw reloaded
-    // with 2 there). Every other line stays low on the flush clock and in the flush wait
+    // The line: the occupancy after this clock's releases at most 4; lv_q.r5 allows 5 on the
+    // clock after a fetch's last clock (the bus unit decides whether to use it). None during the
+    // flush wait or while suspended.
+    // On the flush's own clock a back-to-back fetch of the old stream may still start (r5); its
+    // word is discarded (`fdb`: a flushed stream's back-to-back fetch in flight, the line low while
+    // it runs) and the target's fetch waits three clocks after its delivery (flw reloaded with 2).
     reg        fdb = 1'b0;
     wire       pv = !flush && flw == 3'd0 && !fdb;
     wire       pvf = flush && flw == 3'd0 && !fdb;
-    // (timing repair 1) the compares on the count without its sum: `occ <= T` is
-    // `rls >= ob + n_ab - T`, and ob, odd and discard are ce_a registers, so the right-hand side
-    // is formed in tick B from their next values (ob_nx, odd_nx) and registered beside them at
-    // ce_a, once for no delivery (`*n`) and once for a delivered word (`*a`, ob + its bytes);
-    // the delivery (arrive: dlv_v and not discard) selects. A bound is kept as {<= 0, > 7, its
-    // low three bits} (`v35_qk_t`); `+v35_chk` compares each compare with the direct
-    // arithmetic every clock
+    // The compares are formed without the sum: `occ <= T` is `rls >= ob + n_ab - T`, and the
+    // right-hand side is computed in tick B from the next values of ob and odd and registered at
+    // ce_a, once for no delivery (`*n`) and once for a delivered word (`*a`); the delivery
+    // selects. A bound is kept as {<= 0, > 7, its low three bits} (`v35_qk_t`).
     typedef struct packed {
         logic       z, b;
         logic [2:0] v;
@@ -248,13 +161,9 @@ module v35_queue
     assign lv_q.c4 = pv && le4;
     assign lv_q.cf = pv && (arrive ? qge(rls, kfa) : qge(rls, kfn));
     assign lv_q.nrl = rls == 3'd0;
-    // (MX5) the fetch address from pfp. (qprobe round 16) No fetch of the new stream is granted on
-    // the flush's clock (the line is low there but for the old stream's continuation, which
-    // fetches at pfp), so the flush's offset no longer selects here (its sum fa_f is gone)
-    // (R1L) The stream's segment base ({PS, 0}) is the queue's own register, loaded where the stream's offset is
-    // loaded (the clock after a flush): a fetch of the old stream issued up to and on the flush's clock goes
-    // out at the old PS, though the far transfer's routine wrote PS words before its FLUSH (f5_wx_c: BR far,
-    // RET far imm16; f5_pj's prelude: 0016Eh, not 1016Eh)
+    // The stream's segment base ({PS, 0}) is held here, loaded the clock after a flush: a fetch
+    // of the old stream issued up to and on the flush's clock goes out at the old PS, even though
+    // a far transfer writes PS before its flush.
     reg  [19:0] fps = 20'hFFFF0;
     wire [19:0] fa_n = fps + {4'd0, pfp};
     assign fetch_addr = fa_n;
@@ -265,7 +174,7 @@ module v35_queue
     wire [19:0] faddr_x = fps + {4'd0, pfp_x};
 `endif
 
-    // ------------------------------------------------------------ (S7b) the ce_b registers
+    // ------------------------------------------------------------ the ce_b registers
     reg  [2:0]  rd_r = 3'd0;
     reg         flush_r = 1'b0, go_r = 1'b0;
     reg  [15:0] faddr_r = 16'd0;
@@ -283,16 +192,13 @@ module v35_queue
     wire [2:0]  reads = rd_r;
     wire [3:0]  cnt_e = flush_r ? 4'd0 : avail_w - {1'b0, reads};
     wire [15:0] pfp_g = flush_r ? faddr_r : pfp;
-    // (E2) at most six bytes are held (the request line's room, E1 M1: `+v35_chk`)
     assign stored_nx = cnt_e[2:0];
-    wire        unused_e3 = cnt_e[3];    // (E2) never set (the chk's overflow test reads it)
+    wire        unused_e3 = cnt_e[3];    // never set (the chk's overflow test reads it)
     assign odd_nx = go_r ? pfp_g[0] : odd;
     wire        fdb_nx = (go_r && flush_r) ? 1'b1 : dlv_v ? 1'b0 : fdb;
     wire [2:0]  flw_nx = flush_r ? 3'd4 : (fdb && dlv_v) ? 3'd2 : flw != 3'd0 ? flw - 3'd1 : 3'd0;
-    wire       pv_nx = flw_nx == 3'd0 && !fdb_nx;          // (qprobe round 6) the flush wait over on the next clock
-    // (consol) the count on the next clock before its releases (`ob` as the coming ce_a loads
-    // it, with the next clock's delivery for lv_nx.a) and its compares (the loader's c4_nx,
-    // c5_nx, cf_nx, b4_nx and ew_nx's counts before)
+    wire       pv_nx = flw_nx == 3'd0 && !fdb_nx;          // the flush wait over on the next clock
+    // the occupancy on the next clock before its releases, and its compares
     reg  [2:0]  rls_r = 3'd0;
     wire signed [4:0] ob_nx = flush_r ? 5'sd0 : ob + n_ab - $signed({2'b00, rls_r});
     wire signed [4:0] ar_nx = odd_nx ? 5'sd1 : 5'sd2;      // a delivered word's bytes then
@@ -305,7 +211,7 @@ module v35_queue
         lvc_f.lt2 = o < 5'sd2;
     endfunction
     assign lv_nx.n = lvc_f(ob_nx, 1'b0);
-    // (timing repair 1) the bounds as the coming ce_a leaves ob and odd (in reset: ob 0, odd 0)
+    // the bounds as the coming ce_a leaves ob and odd (in reset: ob 0, odd 0)
     function automatic logic [24:0] qkb_f(input logic signed [4:0] o, input logic signed [4:0] ar);
         logic signed [5:0] sn, sa, a6;
         sn = {o[4], o};
@@ -344,18 +250,18 @@ module v35_queue
             cnt <= stored_nx;
             ob <= ob_nx;
             {k4n, k4a, k5a, kfn, kfa} <= qkb_nx;
-            // (qprobe rule 5) the flush wait: the line low four clocks after the flush's
+            // the flush wait: the line low four clocks after the flush's
             flw <= flw_nx;
             fdb <= fdb_nx;
-            // (step D) the head's offset: a flush's target, else counted by the pops
+            // the head's offset: a flush's target, else counted by the pops
             hip <= flush_r ? faddr_r : hip + {13'd0, reads};
             if (flush_r)
                 fps <= ps_base;
             if (go_r) begin
                 inflight <= 1'b1;
                 odd <= pfp_g[0];
-                // (qprobe round 16) the old stream's continuation granted on the flush's clock:
-                // its word discarded, the stream from the flush's offset
+                // the old stream's continuation granted on the flush's clock: its word
+                // discarded, the stream from the flush's offset
                 pfp <= flush_r ? faddr_r : (pfp_g | 16'd1) + 16'd1;
                 discard <= flush_r;
             end else begin
@@ -371,13 +277,12 @@ module v35_queue
         end
     end
 
-    // ------------------------------------------------------------ (work order 29) the table
-    // Two copies of the 256 x 8 table (one read each), written together from the load port. No
-    // initial contents and no reset: an unloaded table is whatever the block RAM powers up with
-    // (the user's ruling; normal mode never selects it). The read addresses are the next clock's
-    // head bytes, formed in tick B from the D nets of q[0] / q[1], the next count and parity and
-    // the datum register's D; registered at ce_a with the queue's state, so `tq` is
-    // {T[vb1], T[vb0]} through the whole of the next clock (+v35_chk: below)
+    // ------------------------------------------------------------ the translation table
+    // Two copies of the 256 x 8 table (one read port each), written together. No initial
+    // contents and no reset: an unloaded table is whatever the block RAM powers up with. The read
+    // addresses are the next clock's head bytes, formed in tick B from the next values of the
+    // queue state and the datum register's D, and registered at ce_a, so `tq` is
+    // {T[vb1], T[vb0]} through the whole of the next clock.
     reg [7:0]  tt0 [0:255];
     reg [7:0]  tt1 [0:255];
     reg [7:0]  tq0, tq1;                // the read ports' registers (the block RAM's own)
@@ -405,13 +310,13 @@ module v35_queue
     reg ovf = 1'b0;
     initial diag = $test$plusargs("v35_diag");
     always @(posedge clk) begin
-        if (reset_n && ce_a && !ovf && cnt_e > 4'(QN)) begin   // (qprobe) more than seven held
+        if (reset_n && ce_a && !ovf && cnt_e > 4'(QN)) begin
             ovf <= 1'b1;
             if (diag)
                 $display("v35: queue overflow");
         end
     end
-    // +v35_qdbg=FILE: the queue's state each clock (bring-up)
+    // +v35_qdbg=FILE: the queue's state each clock
     integer qfd = 0;
     string qfn;
     integer qt = 0;
@@ -423,15 +328,14 @@ module v35_queue
             qt <= qt + 1;
         end
     end
-    // (S7b) chk: the ce_b registers against their sources at ce_a
+    // +v35_chk: the ce_b registers against their sources at ce_a
     /* verilator lint_off BLKSEQ */
     reg chk_on = 1'b0;
     integer chk_n = 0;
     initial chk_on = $test$plusargs("v35_chk");
-    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
-    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
-    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
-    // front end's registers: the class file's DERIVED exit / flush)
+    // The checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset) and for the first 24 CPU clocks after it, until the exit's flush
+    // rewrites the front end's registers.
     reg [6:0] chk_age = 7'd0;
     reg [4:0] chk_rs = 5'd31;
     always @(posedge clk) begin
@@ -445,9 +349,7 @@ module v35_queue
     always @(posedge clk) begin
         if (chk_ck && reset_n && ce_a) begin
             if (rd_r !== rd || flush_r !== flush || go_r !== fetch_go || faddr_r !== flush_addr || rls_r !== rls
-                // (MX5) the request line against the direct arithmetic
                 || fetch_req !== freq_x || fetch_addr !== faddr_x
-                // (E1 M1, E2) with the six-byte room no seventh byte is ever held
                 || cnt_e > 4'(QN)) begin
                 chk_n = chk_n + 1;
                 if (chk_n <= 20)
@@ -455,7 +357,7 @@ module v35_queue
             end
         end
     end
-    // (timing repair 1) the registered bounds against the direct arithmetic, every clock
+    // the registered bounds against the direct arithmetic, every clock
     integer tqk_n = 0;
     wire signed [4:0] occ_x = occ;
     always @(posedge clk) begin
@@ -473,8 +375,8 @@ module v35_queue
         $display("v35 chk: queue: %0d clocks with the bounds off the count", tqk_n);
     final if (chk_on && chk_n != 0)
         $display("v35 chk: queue: %0d changes in tick B", chk_n);
-    // (work order 29) +v35_chk: every clock at ce_b (tick A's end, where the loader registers
-    // its reading), each valid head byte's table reading against the memory
+    // +v35_chk at ce_b (where the loader registers its reading): each valid head byte's table
+    // reading against the memory
     integer ttc_n = 0;
     always @(posedge clk) begin
         if (chk_ck && reset_n && ce_b

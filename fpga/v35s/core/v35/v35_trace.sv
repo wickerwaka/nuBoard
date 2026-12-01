@@ -1,21 +1,16 @@
 `timescale 1ns/1ps
 
-// V35S core v2: the per-clock event trace (simulation only; docs/v35s-core-v2.md,
-// "Verification", and Appendix A §5). With +v35_trace=FILE, one line per CPU clock:
+// V35 per-clock event trace (simulation only). With +v35_trace=FILE, one line per CPU clock:
 //
-//   <t> [X:<kind>:<addr>:<width>:<len>] [S:<routine>:<pc>] [T:<n>] [L:<n>] [P:<kind>] [I] [B]
-//       [A] [U] R:<room>:<flag> W:<reason> [M:<upc>]
+//   <t> [X:<kind>:<addr>:<width>:<len>] [E] [S:<routine>:<pc>] [T:1] [L:1] [P:<kind>] [I] [B]
+//       [A] R:<room>:<flag> W:<reason> M:<upc>
 //
-// X a cycle start (normalize.Event's kinds, the address in hex, word/lo/hi, the length in
-// clocks; an on-chip SFR store is listed too), S an instruction start ((MX0) the routine's
-// entry address as `u<n>`, `trap` for a trap routine, and the opcode's address), T the operand
-// bytes popped, L the word register's loads, P a request posted, I the EU's request issued, B
-// the bus unit committed to a back-to-back fetch at this clock's end, A an aborted fetch cycle,
-// R the free bytes (approximate) and the request line, W the sequencer's stall (q f slot hold
-// halt), M the microaddress executing (RTL only).
-// validation/v35s/chains/evtrace.py writes the model's side in the same format and diffs the
-// two from t_fill (--keys X narrows the diff to the cycles). `t` counts CPU clocks from the
-// core's reset exit; each reset exit starts a run with a "# reset" line.
+// X a cycle start (kind, hex address, word/lo/hi, length in clocks), E the E word pops the next
+// opcode, S an instruction start (`u<entry>` or `trap`, and the opcode's address), T operand
+// bytes popped, L a word-register load, P a request posted, I the EU's request issued, B the bus
+// unit committed to a back-to-back fetch at this clock's end, A an aborted fetch, R the free
+// queue bytes and the request line, W the sequencer's stall reason, M the executing microaddress.
+// `t` counts CPU clocks from reset exit; each reset exit writes a "# reset" line.
 module v35_trace
     import v35_front_pkg::*;
 (
@@ -28,7 +23,7 @@ module v35_trace
     input  wire [1:0]  g_width,
     input  wire [2:0]  g_len,
     input  wire        start,
-    input  wire        epop,            // (MX1b) the E word pops the next opcode (the model's start)
+    input  wire        epop,            // the E word pops the next opcode
     input  wire        start_trap,
     input  wire [v35_pkg::UADDR_W-1:0] entry,
     input  wire [19:0] pc,

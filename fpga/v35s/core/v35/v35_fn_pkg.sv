@@ -1,24 +1,10 @@
 `timescale 1ns/1ps
 
-// V35S core v2: the function package (docs/v35s-core-v2.md, "Function path"; stage S3). The
-// pure functions of the datapath (v35_eu.sv), copied from the old core's v35_eu_pkg
-// (fpga/v35s/core/v35_eu.sv: v35_szp 1186, v35_alu 1199, v35_shift 1247, v35_mul 1316,
-// v35_cond 1404, v35_bcd8 1652, v35_bit1 1699; (WO23) v35_rot4 1713 retired: the digit
-// rotates are microcode loops of v35_eu's AL_ROL12 step) with the `mut` (mutation) argument
-// removed, and rewritten where the old function read opcode bytes or the flat register file:
-//   v35_adjust   ADJ4A / ADJ4S / ADJBA / ADJBS (1609) by the decode's sub-operation (fmt.aop),
-//                on AW and the PSW instead of v35_rf_t;
-//   v35_div_*    the divider as a restoring divider, one step per clock (the sequencer runs it
-//                under the divide's exec clocks): v35_div_init (the pre-check, the magnitudes),
-//                v35_div_step (one quotient bit), v35_div_fin (signs, the flags, the trap);
-//                v35_div (the old one-shot function, for the bench's reference only) iterates
-//                them;
-//   v35_ea_off   the memory operand's offset from the EA mode's base and index register values
-//                (v35_eu reads them through the register RAM's ports) and the displacement.
-// No opcode byte is compared here: the decode table's format bits (v35_pkg::v35_fmt_t) select
-// the operation.
+// V35 datapath functions (used by v35_eu): flags, ALU, shifts, multiply and restoring divide
+// (one step per microinstruction, plus whole-operation versions used as bench references),
+// condition codes, decimal adjusts, BCD byte steps, bit operations and the ModR/M EA offset.
 package v35_fn_pkg;
-    // (the functions copied from v35_eu_pkg read only part of some arguments)
+    // (some functions read only part of their arguments)
     /* verilator lint_off UNUSEDSIGNAL */
 
     localparam int V35_PSW_CY = 0, V35_PSW_P = 2, V35_PSW_AC = 4, V35_PSW_Z = 6,
@@ -37,8 +23,7 @@ package v35_fn_pkg;
 
     // the ALU: op the 00-3F block's / the 80-83 group's bits 5:3 (ADD OR ADC SBB AND SUB XOR
     // CMP), w the word form; the result (CMP's: the difference) and the PSW: CY V AC S Z P
-    // written, the logic operations clearing CY V and leaving AC (F5: silicon keeps AC through
-    // AND / OR / XOR / TEST, receipts f5-f5x-*; the V20 suite's note had it cleared)
+    // written, the logic operations clearing CY V and leaving AC
     function automatic logic [15:0] v35_alu(input logic [2:0] op, input logic w,
                                             input logic [15:0] a0, input logic [15:0] b0,
                                             input logic [15:0] psw0, output logic [15:0] psw);
@@ -79,11 +64,10 @@ package v35_fn_pkg;
     endfunction
 
     // the shift group (D0-D3, C0/C1; the reg field): ROL ROR ROLC RORC SHL SHR SHL (6, the
-    // undocumented alias) SHRA by n, the full count (shift_count_mask=cl8). A count of 0
-    // changes nothing; the rotates are periodic in the width (ROLC / RORC in the width + 1),
-    // the shifts settle after width + 1. CY the last bit out; V from the final state (the
-    // shift-V law: left ops MSB ^ CY, right ops the two top bits); the shifts write S Z P and
-    // leave AC (F5: silicon, f5x), the rotates leave all three.
+    // undocumented alias) SHRA by n, the full unmasked count. A count of 0 changes nothing; the
+    // rotates are periodic in the width (ROLC / RORC in the width + 1), the shifts settle after
+    // width + 1. CY the last bit out; V from the final state (left ops MSB ^ CY, right ops the
+    // two top bits); the shifts write S Z P and leave AC, the rotates leave all three.
     function automatic logic [15:0] v35_shift(input logic [2:0] op, input logic w,
                                               input logic [15:0] a0, input logic [8:0] n,
                                               input logic [15:0] psw0, output logic [15:0] psw);
@@ -151,7 +135,7 @@ package v35_fn_pkg;
     // MULU / MUL: the double-width product ([15:0] for a byte form). CY = V = the high half is
     // not the low half's extension; MULU leaves S Z AC P; MUL multiplies the magnitudes and,
     // when the signs differ, negates: S Z AC P are then the flags of 0 - the magnitude's low
-    // half, else left (F5: silicon, receipts f5-f5x-*, 1,308 cases)
+    // half, else left
     function automatic logic [31:0] v35_mul(input logic sgn, input logic w,
                                             input logic [15:0] a, input logic [15:0] b,
                                             input logic [15:0] psw0, output logic [15:0] psw);
@@ -189,8 +173,8 @@ package v35_fn_pkg;
     // The state: the remainder (17 bits, the dividend's high half shifted in), the dividend's
     // low bits still to shift in (the quotient's bits enter behind them), the divisor's
     // magnitude, the operation (signed, word) and the signs. DIVU / DIV of num (DW:AW; a byte
-    // form AW) by d (the old v35_div's law: the pre-check's flags and trap, the quotient's
-    // sign, the remainder the dividend's sign).
+    // form AW) by d: the quotient takes the operands' combined sign, the remainder the
+    // dividend's.
     typedef struct packed {
         logic [16:0] r;         // the partial remainder
         logic [15:0] q;         // dividend low bits in, quotient bits out (LSB first in)
@@ -256,9 +240,9 @@ package v35_fn_pkg;
 
     // the result once the steps are done: {remainder, quotient} ([15:8] / [7:0] of the low
     // word for a byte form), the PSW, the trap (the pre-check, or a signed quotient past
-    // 2^(n-1) - 1). (F5: silicon, f5x, 1,320 cases) a divide that completes leaves S Z P of the
-    // remainder's magnitude (the last step's), AC the pre-check's nibble borrow (|num|'s high
-    // half's low digit below |d|'s), CY and V cleared; the trapping divides' flags as before
+    // 2^(n-1) - 1). A divide that completes leaves S Z P of the remainder's magnitude, AC the
+    // pre-check's nibble borrow (|num|'s high half's low digit below |d|'s), CY and V cleared;
+    // a pre-check trap leaves the flags of its subtract
     function automatic logic [31:0] v35_div_fin(input v35_div_t s, input logic [15:0] psw0,
                                                 output logic [15:0] psw, output logic trap);
         logic [15:0] vdrop;     // the unused result (a void cast is not portable)
@@ -275,8 +259,8 @@ package v35_fn_pkg;
         psw[V35_PSW_CY] = 1'b0;
         psw[V35_PSW_V] = 1'b0;
         psw[V35_PSW_AC] = s.hi[3:0] < s.d[3:0];
-        // (F5b: silicon, f5x divovf, 83 cases) a signed quotient out of range traps after the
-        // steps with the completing divide's flags (above); the pre-check's trap keeps its SUB's
+        // a signed quotient out of range traps after the steps with the completing divide's
+        // flags (above)
         if (s.sgn && (s.w ? q > 16'h7FFF : q > 16'h007F)) begin
             trap = 1'b1;
             return 32'd0;
@@ -288,7 +272,7 @@ package v35_fn_pkg;
         v35_div_fin = s.w ? {r, q} : {16'd0, r[7:0], q[7:0]};
     endfunction
 
-    // the whole divide (the bench's reference and the shape of the old one-shot v35_div)
+    // the whole divide (the bench's reference)
     function automatic logic [31:0] v35_div(input logic sgn, input logic w,
                                             input logic [31:0] num, input logic [15:0] d0,
                                             input logic [15:0] psw0, output logic [15:0] psw,
@@ -321,7 +305,7 @@ package v35_fn_pkg;
         v35_cond = t ^ cc[0];
     endfunction
 
-    // The adjusts as the V20 suite has them (funcref.Cpu._adjust), on AW and the PSW; aop the
+    // The decimal / ASCII adjusts on AW and the PSW; aop the
     // decode's sub-operation (0 ADJ4A, 1 ADJ4S, 2 ADJBA, 3 ADJBS): ADJ4A / ADJ4S correct the low
     // digit by 6 when it exceeds 9 or AC is set and the high by 60h when CY is set or AL exceeds
     // 99h (9Fh with AC set); ADJBA / ADJBS add / subtract 6 to AL and 1 to AH when the low digit
@@ -361,9 +345,9 @@ package v35_fn_pkg;
         v35_adjust = {psw, awo};
     endfunction
 
-    // ADD4S / SUB4S's byte step (funcref.bcd_add8 / bcd_sub8, nuV30's law): a = the destination
-    // byte, b = the source byte; {the carry / borrow (the high digit's adjust decision), (F5b)
-    // the low digit's adjust decision (c1 or c2: silicon's AC after the string), the byte}
+    // ADD4S / SUB4S's byte step: a = the destination byte, b = the source byte; returns {the
+    // carry / borrow (the high digit's adjust decision), the low digit's adjust decision (AC
+    // after the string), the byte}
     function automatic logic [9:0] v35_bcd8(input logic sub, input logic [7:0] a,
                                             input logic [7:0] b, input logic cin);
         logic [4:0] lo, hi, dec;
@@ -396,7 +380,7 @@ package v35_fn_pkg;
         v35_bcd8 = {fire, c1 || c2, dhi, dlo};
     endfunction
 
-    // (F5b) bit 7 of the byte step's binary sum / difference a +/- b +/- cin (before the adjust):
+    // bit 7 of the byte step's binary sum / difference a +/- b +/- cin (before the adjust):
     // the string's V is the adjust's overflow, that bit 0 and the adjusted byte's 1 (an add), or
     // the reverse (a subtract)
     function automatic logic v35_bcd8_s7(input logic sub, input logic [7:0] a, input logic [7:0] b,
@@ -408,7 +392,7 @@ package v35_fn_pkg;
 
     // TEST1 / CLR1 / SET1 / NOT1 (the 0F second byte's bits 2:1) on the operand a with the
     // mask m: the result (TEST1: a) and the PSW (TEST1: S Z P of the masked value, CY V
-    // cleared, AC kept (F5, f5x); the others none)
+    // cleared, AC kept; the others none)
     function automatic logic [15:0] v35_bit1(input logic [7:0] sb, input logic [15:0] a,
                                              input logic [15:0] m, input logic w,
                                              input logic [15:0] psw0, output logic [15:0] psw);
@@ -426,7 +410,7 @@ package v35_fn_pkg;
         endcase
     endfunction
 
-    // The memory operand's offset of a ModR/M form (templates.RM): md / rm the ModR/M fields,
+    // The memory operand's offset of a ModR/M form: md / rm the ModR/M fields,
     // base / index the values of the mode's base and index registers (the register RAM's ports:
     // v35_ea_regs names them), disp the displacement bytes (d8 sign-extended; the direct form's
     // d16). bp: the mode is BP-based (the default segment SS).
@@ -461,7 +445,7 @@ package v35_fn_pkg;
         v35_ea_regs = {iv, i, bv, b};
     endfunction
 
-    // ---- (MX0) the loops' steps: the shifter one step a word under the loop counter, the
+    // ---- the loops' steps: the shifter one step a word under the loop counter, the
     // multiplier one bit a word (the datapath runs them; v35_shift / v35_mul above are the
     // whole operation, kept for the function bench's reference)
 

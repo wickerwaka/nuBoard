@@ -1,41 +1,17 @@
 `timescale 1ns/1ps
 
-// V35S core v2: the slot module (docs/v35s-core-v2.md, "Architecture"), stage S3: the front
-// end (bus unit, prefetch queue, loader, (A1) the grant in the bus unit) and the execution unit
-// ((MX0) the microsequencer v35_useq on a registered ROM word, the datapath v35_eu, the register
-// RAM v35_regram).
-// Ports: the README's "Top-level interface"; the harness instantiates it as `model` under
-// V35S_CORE_V35 (fpga/v35s/v35s_harness.sv, fpga/v35s/build_sim.sh direct v35).
+// V35 CPU core: top level.
 //
-// From v35s_chain_model.sv (the chain-model core's slot wrapper), as it does them: the CPU
-// clock (one CPU clock per CLKOUT = X1/2, 4 or 8 by PRC.PCK, X1/8 at reset, a PCK change at the
-// next state boundary: 89-108), the reset exit (the measured A3 figures: the reset refresh's
-// B1 in state 15, the first fetch's in state 25; the core held in reset until the state before
-// it: 110-151), the SFR block (v35_sfr.sv) written by the core's on-chip SFR stores at their
-// cycle's end (274-291), the pins forced idle (bar the reset refresh) until the core runs
-// (293-316). Nothing is scripted: the core fetches the reset vector and runs the image's
-// prelude itself.
+// Holds the CPU clock divider, the reset exit, the two ticks of each CPU clock, the pins' idle
+// forcing during reset, and the wiring of the front end (bus unit, prefetch queue, loader), the
+// microsequencer, the datapath, the register RAM, the interrupt controller, the SFR block and
+// the save-state controller. The refresh controller is instantiated but its request is ignored.
 //
-// (Step B of docs/v35s-core-v2-interfaces.md) This module holds the CPU clock's divider, the
-// reset exit, the two ticks, the pins' idle forcing, the instances and their wiring, the trace
-// and the simulation's observation, nothing else: the on-chip cycle is the bus unit's
-// (v35_bus), the interrupt / macro-service / DMA / single-step take and STOP are the interrupt
-// controller's (v35_intc in ../v35_sfr.sv), the decodes the instances' connections made here
-// are their owners' outputs (the sequencer's take points, the loader's memory form, the bus
-// unit's delivered fetch).
-//
-// The refresh controller (v35_refresh.sv, reused as is) is instantiated, its request ignored
-// (no refresh-on family is in the gates; the prelude's refreshes before its RFM store are not
-// run, so the pre-window differs from silicon there).
-//
-// (MX0) The CPU clock's two ticks (S7b; the enables `ce_a` / `ce_b` below):
-//   tick A  every module's registers; the queue's delivery and window; the microinstruction (a
-//           register) decides its stalls, its pops (the loader: the queue's reads and the
-//           staging load, the request line), its RAM read addresses; the decode lookups from
-//           the opcode / ModR/M / staging registers; the bus unit's grant on the request
-//           register and the queue's line
-//   tick B  the RAM's data, the sources, the ALU, the EA step, the write port, the request's
-//           next state, the next microaddress (the ROM read at ce_a)
+// Each CPU clock has two ticks (enables `ce_a` / `ce_b`):
+//   tick A  from ce_a: the queue's delivery and window; the microinstruction's stalls, pops and
+//           RAM read addresses; the decode lookups; the bus unit's grant
+//   tick B  from ce_b: the RAM's data, the ALU, the EA step, the write port, the next
+//           microaddress (the ROM read at ce_a)
 // Quartus 17.1 reads one import in a module header, so the imports sit in $unit scope
 // verilator lint_off IMPORTSTAR
 import v35_front_pkg::*;
@@ -43,136 +19,112 @@ import v35_pkg::*;
 // verilator lint_on IMPORTSTAR
 module v35_top
 #(
-    parameter int RESET_REFRESH_STATE = 15,     // A3: first refresh 118-128 X1 (/REFRQ mid-B1)
-    parameter int RESET_FETCH_STATE = 25        // A3: first fetch 198-208 X1 (/MREQ mid-B1)
+    parameter int RESET_REFRESH_STATE = 15,     // CPU state of the reset refresh's /REFRQ
+    parameter int RESET_FETCH_STATE = 25        // CPU state of the first fetch
 ) (
-    // (the core README "Top-level interface" lists every port) the fabric clock, X1's rise as
-    // its enable (one CPU clock per 2, 4 or 8 of them: PRC.PCK), the reset
-    input  wire        clk,
-    input  wire        ce,
-    input  wire        reset_n,
-    input  wire [15:0] data_in,
-    // the input pins' levels as the board drives them (asynchronous: each lands in a register
-    // first). ns: N/S (1 normal mode); nmi: NMI (its edge by INTM ESNMI); intp_n: /INTP0-2 (each
-    // edge by INTM ES0-2); int_req: INT (the level, while PMC1 bit 4 selects P14's INT, and
-    // POLL's while PM1 bit 4 makes P14 an input); dmarq: DMARQ0/1 (high requests); rxd: RxD0/1
-    // (idle high); cts_n: /CTS0/1; ready: READY (low extends a bus cycle, read while PMC1 bit 7
-    // selects P17's READY); hldrq: HLDRQ (high requests the bus, read while PMC2 bit 7 selects
-    // P27's HLDRQ). READY and HLDRQ come from these two ports only (p1_in[7] / p2_in[7] are the
-    // port reads of P17 / P27)
-    input  wire        ns,
-    input  wire        nmi,
-    input  wire [2:0]  intp_n,
-    input  wire        int_req,
-    input  wire [1:0]  dmarq,
-    input  wire [1:0]  rxd,
-    input  wire [1:0]  cts_n,
-    input  wire        ready,
-    input  wire        hldrq,
-    output reg         a0,
-    output reg         a19,
-    output reg         a18_ube,
-    output reg  [8:0]  mux_address,
-    output reg  [15:0] data_out,
-    output reg         mreq_n,
-    output reg         mstb_n,
-    output reg         iostb_n,
-    output reg         read_write,
-    output reg         refrq_n,
-    output wire        intak_n,         // (F3b) the INT acknowledge (P13 as /INTAK: PMC1 bit 3)
-    // (F4) the ports P0-P2: the levels the board drives on them (a bit in input mode reads its
-    // pin; P10-P12 read NMI, /INTP0-1); the levels the CPU drives, each bit with its enable (1:
-    // the CPU drives the pin, a port bit in output mode or a selected output function, CLKOUT on
-    // P07 among them; where 0 the bit holds the level last driven and the pin is the board's).
-    // P10-P12, P20, P23 and P27 are never driven (their enables 0)
-    input  wire [7:0]  p0_in,
-    input  wire [7:0]  p1_in,
-    input  wire [7:0]  p2_in,
-    output wire [7:0]  p0_out,
-    output wire [7:0]  p0_oe,
-    output wire [7:0]  p1_out,
-    output wire [7:0]  p1_oe,
-    output wire [7:0]  p2_out,
-    output wire [7:0]  p2_oe,
-    // the output functions by name, each as its pin shows it (the same clock as p*_out); a
-    // function on a port pin reads its inactive level (1) while its PMC bit does not select it:
-    // tout P15 (PMC1 bit 5), sck0_n P16 (PMC1 bit 6), dmaak_n[0] P21 / [1] P24 (PMC2 bits 1, 4),
-    // tc_n[0] P22 / [1] P25 (PMC2 bits 2, 5), hldak_n P26 (PMC2 bit 6), clkout P07 (PMC0 bit 7:
-    // 1 while not selected, CLKOUT's level in STOP); txd: TxD0/1, always
-    // driven (idle high); rsck0: the /CTS0 pin's output, channel 0's RSCK0, driven while
-    // rsck0_oe (its I/O interface mode), else the level last driven
-    output wire        tout,
-    output wire        sck0_n,
-    output wire [1:0]  dmaak_n,
-    output wire [1:0]  tc_n,
-    output wire        hldak_n,
-    output wire        clkout,
-    output wire [1:0]  txd,
-    output wire        rsck0,
-    output wire        rsck0_oe,
-    // (work order 29) the secure mode's translation table's load port (v35_queue): one fabric
-    // clock of tt_we writes tt_d at tt_a. Load it while the core is held in reset; the core
-    // never initialises it
-    input  wire        tt_we,
-    input  wire [7:0]  tt_a,
-    input  wire [7:0]  tt_d,
-    // (work order 54) save state (v35_ss; the core README "Work order 54" / "Work order 55"):
-    // hold ss_req high to park the core; ss_parked rises when it is frozen and its state is in the
-    // state port; ss_req low resumes it (the port's words loaded back first). While parked the
-    // state port reads the word at ss_addr (v35_ss_map.tsv) on a clock of ss_rd, the word on
-    // ss_dout with ss_valid four fabric clocks later, and writes ss_din at ss_addr on a clock of
-    // ss_we (a word a clock either way). Tie ss_req, ss_rd and ss_we low where save state is not
-    // used
-    input  wire        ss_req,
-    output wire        ss_parked,
-    input  wire [9:0]  ss_addr,
-    input  wire [15:0] ss_din,
-    input  wire        ss_we,
-    input  wire        ss_rd,
-    output wire [15:0] ss_dout,
-    output wire        ss_valid
+    input  wire        clk,             // fabric clock; every register in the core is clocked by it
+    input  wire        ce,              // X1's rise (a CPU clock is 2, 4 or 8 of these: PRC.PCK, 8 from reset)
+    input  wire        reset_n,         // RESET, active low
+    input  wire [15:0] data_in,         // D15-D0 as the bus drives them (sampled mid-B3)
+    // The input pins are asynchronous: each lands in a register before any logic reads it.
+    input  wire        ns,              // N/S: 1 normal mode, 0 secure mode
+    input  wire        nmi,             // NMI (edge selected by INTM ESNMI)
+    input  wire [2:0]  intp_n,          // /INTP0-2 (each edge selected by INTM ES0-2)
+    input  wire        int_req,         // INT, high requests (read while PMC1 bit 4 selects P14's INT; POLL reads it while PM1 bit 4 makes P14 an input)
+    input  wire [1:0]  dmarq,           // DMARQ0/1, high requests
+    input  wire [1:0]  rxd,             // RxD0/1 (idle high)
+    input  wire [1:0]  cts_n,           // /CTS0/1
+    input  wire        ready,           // READY, low extends a bus cycle; read only while PMC1 bit 7 selects P17's READY (its only source)
+    input  wire        hldrq,           // HLDRQ, high requests the bus; read only while PMC2 bit 7 selects P27's HLDRQ (its only source)
+    // The multiplexed address: the row in B1, the column in B2.
+    output reg         a0,              // A0
+    output reg         a19,             // A19
+    output reg         a18_ube,         // A18 in B1; /UBE (low: the high byte is accessed) in B2
+    output reg  [8:0]  mux_address,     // B1: A17-A9 (the row); B2: A9, A8-A1 (the column)
+    output reg  [15:0] data_out,        // the write datum
+    output reg         mreq_n,          // /MREQ, active low
+    output reg         mstb_n,          // /MSTB, memory strobe, active low
+    output reg         iostb_n,         // /IOSTB, I/O strobe, active low
+    output reg         read_write,      // R/W: 1 read, 0 write
+    output reg         refrq_n,         // /REFRQ, refresh request, active low
+    output wire        intak_n,         // /INTAK (P13 while PMC1 bit 3 selects it; 1 otherwise)
+    // Ports P0-P2. Where an output enable is 0 the output bit holds the level last driven and the
+    // pin is the board's. P10-P12, P20, P23 and P27 are never driven.
+    input  wire [7:0]  p0_in,           // P0 pin levels; a bit in input mode reads its pin
+    input  wire [7:0]  p1_in,           // P1 pin levels (P10-P12 read NMI, /INTP0-1; P17 its pin, not `ready`)
+    input  wire [7:0]  p2_in,           // P2 pin levels (P27 its pin, not `hldrq`)
+    output wire [7:0]  p0_out,          // P0 levels the CPU drives (latch or output function, CLKOUT on P07)
+    output wire [7:0]  p0_oe,           // 1: the CPU drives the P0 bit (output mode or a selected function)
+    output wire [7:0]  p1_out,          // P1 levels the CPU drives
+    output wire [7:0]  p1_oe,           // 1: the CPU drives the P1 bit
+    output wire [7:0]  p2_out,          // P2 levels the CPU drives
+    output wire [7:0]  p2_oe,           // 1: the CPU drives the P2 bit
+    // The output functions, each as its pin shows it (same clock as p*_out); each reads its
+    // inactive level 1 while its PMC bit does not select it.
+    output wire        tout,            // TOUT on P15 (PMC1 bit 5)
+    output wire        sck0_n,          // /SCK0 on P16 (PMC1 bit 6)
+    output wire [1:0]  dmaak_n,         // /DMAAK0 on P21, /DMAAK1 on P24 (PMC2 bits 1, 4)
+    output wire [1:0]  tc_n,            // /TC0 on P22, /TC1 on P25 (PMC2 bits 2, 5)
+    output wire        hldak_n,         // /HLDAK on P26 (PMC2 bit 6)
+    output wire        clkout,          // CLKOUT on P07 (PMC0 bit 7; also CLKOUT's level in STOP)
+    output wire [1:0]  txd,             // TxD0/1, always driven (idle high)
+    output wire        rsck0,           // the /CTS0 pin's output: channel 0's RSCK0 while rsck0_oe, else the level last driven
+    output wire        rsck0_oe,        // 1: /CTS0 is driven (channel 0 in I/O interface mode)
+    // Secure mode translation table load port. Load it while the core is held in reset; the core
+    // never initialises it.
+    input  wire        tt_we,           // one fabric clock writes tt_d at tt_a
+    input  wire [7:0]  tt_a,            // table index (the byte value translated)
+    input  wire [7:0]  tt_d,            // table entry
+    // Save state. Tie ss_req, ss_rd and ss_we low where it is not used.
+    input  wire        ss_req,          // high parks the core; low resumes it (written words loaded back first)
+    output wire        ss_parked,       // the core is frozen and its state is in the state port
+    input  wire [9:0]  ss_addr,         // state port word address (v35_ss_map.tsv)
+    input  wire [15:0] ss_din,          // state port write datum
+    input  wire        ss_we,           // while parked: write ss_din at ss_addr (one word a clock)
+    input  wire        ss_rd,           // while parked: read the word at ss_addr
+    output wire [15:0] ss_dout,         // the word read, valid with ss_valid
+    output wire        ss_valid         // ss_dout valid, four fabric clocks after ss_rd
 );
     // ---------------------------------------------------------------- SFRs
     wire [7:0] prc, rfm, idb;
     wire [15:0] wtc;
-    // (F1) the SFR page's access port (the bus unit's on-chip cycle)
-    wire sfr_wr;                        // ((S7b) at ce_a itself: tick A sees the new value)
-    wire sfr_pend;                      // (work order 37) a store captured, landing at the coming ce_a
+    // the SFR page's access port (the bus unit's on-chip cycle)
+    wire sfr_wr;                        // lands at ce_a itself: tick A sees the new value
+    wire sfr_pend;                      // a store captured, landing at the coming ce_a
     wire [19:0] sfr_a;
     wire [1:0] sfr_w;
     wire [15:0] sfr_d;
-    // (F1) the on-chip read (the SFR page reads the cycle's offset and width from its access
-    // port: (step C) the bus unit's sfr_a / sfr_w, its oc_off / oc_word before) and FLAG
+    // the on-chip read and FLAG
     wire [15:0] sfr_rd;
-    wire        sfr_rdgo;               // (F4b) an SFR read cycle started at the last ce_a
+    wire        sfr_rdgo;               // an SFR read cycle started at the last ce_a
     wire [1:0]  psw_f;
     wire        flag_we;
     wire [1:0]  flag_d;
-    // (F3) the interrupt controller's links: the IC registers' bytes, INTM, the IC stores, and
-    // the IF bits and ISPR it owns
+    // the interrupt controller's links: the IC registers' bytes, INTM, the IC stores, and the
+    // IF bits and ISPR it owns
     wire [8*15-1:0] ic_b;
     wire [7:0]  intm, ispr;
     wire [14:0] ic_we, ic_wd, ic_if;
-    // (F4b) macro service: the sources' control registers, the end's MS clear, the request, the
-    // take's kind and channel / mode / direction, the end (the EU's strobe)
+    // macro service: the sources' control registers, the end's MS clear, the request, the take's
+    // kind and channel / mode / direction, the end (the EU's strobe)
     wire [8*15-1:0] ms_b;
     wire [14:0] ms_clr;
     wire        tk_ms, ms_dir, ms_end;
-    wire [2:0]  ms_ch, ms_mode;         // (step B) ms_ch: a DMA take's channel too (v35_intc)
+    wire [2:0]  ms_ch, ms_mode;         // ms_ch: a DMA take's channel too
     wire        ms_hlt;
-    wire        int_on;                 // (F3b) the INT request (the level, PMC1 bit 4)
-    wire [14:0] pf_set;                 // (F4) the peripherals' IF requests
+    wire        int_on;                 // the INT request (the level, PMC1 bit 4)
+    wire [14:0] pf_set;                 // the peripherals' IF requests
     wire [14:0] pf_pre;
-    // (F4c) DMA: the request and the take's descriptor (v35_dma's registers), the take, the
-    // routine's TC update and last transfer (the EU's), the bus unit's DMA cycle windows
+    // DMA: the request and the take's descriptor (v35_dma's registers), the take, the routine's
+    // TC update and last transfer (the EU's), the bus unit's DMA cycle windows
     wire        dm_v, dm_go, dm_ch, dm_in, dm_out, dm_w;
     wire [1:0]  dm_ps, dm_pd;
     wire        take_d, dm_smp, dm_tend, dm_tlast, dm_last, req_dk, b_dk, b_dkt, dm_rs;
     wire        tk_dm;                  // the last take is a DMA transfer's (v35_intc)
-    // (F4d) bus hold and READY (v35_sfr's registers to the bus unit, /HLDAK back to the pins)
+    // bus hold and READY (v35_sfr's registers to the bus unit, /HLDAK back to the pins)
     wire        b_hrq, b_hlda_n, b_rdy_en, b_rdy_lv;
-    wire        st_nm;                  // (WO51) STOP's NMI caught (v35_intc), CLKOUT's gate (v35_sfr)
-    wire        x_stop;                 // (step B) STOP's halt word executes (v35_useq; (WO51) v35_sfr's CLKOUT count too)
+    wire        st_nm;                  // STOP's NMI caught (v35_intc), CLKOUT's gate (v35_sfr)
+    wire        x_stop;                 // STOP's halt word executes (v35_useq)
     v35_sfr sfr (.clk, .reset_n, .wr(sfr_wr), .wr_pend(sfr_pend), .addr(sfr_a), .width(sfr_w), .data(sfr_d),
                  .prc, .wtc, .rfm, .idb,
                  .ce_rd(ce_b), .rd_data(sfr_rd),
@@ -189,25 +141,16 @@ module v35_top
                  .x_stop, .st_nm, .ss_shn, .ss_ci(ci_sfr), .ss_co(co_sfr), .ss_a, .ss_d, .ss_sw, .ss_q(q_st));
 
     // ---------------------------------------------------------------- CPU clock
-    // (work order 36) the divider is a free-running X1/8 count from reset: `x_count` counts every
-    // X1 rise and wraps at 8 whatever the PCK; a CPU clock is the count's low PCK-dependent bits
-    // (`x_last`, the mask: 1 at fX/2, 3 at fX/4, 7 at fX/8): its edge where they are 0, its middle
-    // where they equal `x_mid`. A PRC store never reloads or re-phases the count, and the new
-    // PCK is taken only at the count's wrap (x_count 0, a state start at every PCK): the first
-    // wrap after the store lands. Silicon (build/overseer/wo34s/RESULTS.md section 2, 59 of 59
-    // changes a session, x_half 2, 3 and 4): the new period starts on a CLKOUT rise that is
-    // always the X1/8 boundary counted from reset, with a whole first phase; from fX/4 the change
-    // waits up to 1 CPU clock, from fX/2 up to 3; the CPU clock stays on the reset grid. (Its
-    // bus upset on a change from fX/2 to fX/4 is a chip malfunction, not built.) At the target
-    // (an X1 rise every fabric tick) fX/2 is still two ticks a CPU clock
-    // (work order 54) the save state's freeze (v35_ss `frz`) stops the count: no state start or
-    // middle while frozen, so no ce_a, ce_b, ce_e or ce_mid; the CPU clock's phase against the
-    // count stands as it was (the first enable after the resume is the ce_b that was due)
+    // The divider is a free-running X1/8 count from reset: `x_count` counts every X1 rise and
+    // wraps at 8 whatever the PCK. A CPU clock's edge is where the count's low PCK-dependent bits
+    // (`x_last`: 1 at fX/2, 3 at fX/4, 7 at fX/8) are 0, its middle where they equal `x_mid`. A
+    // PRC store never re-phases the count: the new PCK is taken at the count's wrap, so the CPU
+    // clock stays on the X1/8 grid counted from reset.
+    // The save state's freeze (`frz`) stops the count: no ce_a, ce_b, ce_e or ce_mid while
+    // frozen, and the first enable after the resume is the ce_b that was due.
     wire frz;
-    // (work order 55) save state (v35_ss): the shift path's enable, each segment's input and output
-    // (v35_ss passes each segment's output to the next's input; this block's {pck, x_count} is the
-    // last segment), the state port's index, datum and write strobes to the arrays, the byte
-    // store's word
+    // save state: the shift path's enable, each segment's input and output ({pck, x_count} is
+    // the last segment), the state port's index, datum and write strobes, the byte store's word
     wire        ss_sh, ss_shn, ci_eu, ci_bus, ci_intc, ci_sfr, ci_top, co_eu, co_bus, co_intc, co_sfr;
     wire [9:0]  ss_a;
     wire [15:0] ss_d, q_st;
@@ -227,7 +170,7 @@ module v35_top
             if (x_count == 3'd0)
                 pck <= prc[1:0];
         end else if (ss_sh)
-            {pck, x_count} <= {pck[0], x_count, ci_top};    // (WO55) the save state's shift path
+            {pck, x_count} <= {pck[0], x_count, ci_top};    // the save state's shift path
     end
 
     // ---------------------------------------------------------------- the reset exit
@@ -266,27 +209,21 @@ module v35_top
     end
     localparam int INIT_COUNTER = (8 + (RESET_FETCH_STATE - 1) - (RESET_REFRESH_STATE - 1)) % 128;
 
-    // (S7b) the two enables of a CPU clock. The pins' timing is the model's (v35_biu's): a cycle
-    // granted on a clock shows B1 from the CPU clock's edge after it, the strobes move at the
-    // clock's middle, and a read's datum is on the pins at mid-B3, where the V35 samples it.
-    // The core's clock is placed half a CPU clock later than that convention so that its first
-    // tick starts from the sampled datum:
-    //   ce_a  the CPU clock's middle (ce_mid): every architectural register, and the bus
-    //         unit's datum register (the read latch). Tick A runs from here: S1 (arrival, from
-    //         the registered datum) through S4 (the grant).
-    //   ce_b  the CPU clock's edge: the pipeline registers that hold tick A's results; the
-    //         pins' edge (B1's address, B2's column) takes the grant there. Tick B runs from
-    //         here: S5, S6, ending at the next ce_a.
-    // A clock's S5 / S6 results reach the pins half a CPU clock after the edge that ends the
-    // model's clock: the write datum is driven at mid-B2 (README, Divergence 31); nothing else
-    // on the pins depends on them. No input reaches logic without first landing in a register.
-    // Simulation only: +v35_ceb=K puts ce_b K fabric ticks after ce_a (K = 1..3 in the harness's
-    // eight-tick clock; the default is the edge, the target's second tick); the pins' edge
-    // stays at the CPU clock's edge. The core's registers update on ce_a and ce_b only, so the
-    // default runs exactly as at the target, two ticks a CPU clock, while the harness's pins
-    // and its recording at 30 ns ticks are unchanged (+v35_ticks=2 names that variant).
-    // ce_a waits for a ce_b since the core left reset (the ce_b registers then hold tick A's
-    // results of the state the ce_a ends: the first clock after the reset exit included).
+    // The two enables of a CPU clock. A cycle granted on a clock shows B1 from the CPU clock's
+    // edge after it, the strobes move at the clock's middle, and a read's datum is on the pins at
+    // mid-B3, where it is sampled. The core's clock is placed half a CPU clock later so that its
+    // first tick starts from the sampled datum:
+    //   ce_a  the CPU clock's middle (ce_mid): every architectural register and the bus unit's
+    //         read latch. Tick A runs from here through the grant.
+    //   ce_b  the CPU clock's edge: the pipeline registers holding tick A's results; the pins'
+    //         edge (B1's address, B2's column) takes the grant there. Tick B runs from here to
+    //         the next ce_a.
+    // The write datum is driven at mid-B2. No input reaches logic without first landing in a
+    // register.
+    // Simulation only: +v35_ceb=K puts ce_b K fabric ticks after ce_a (K = 1..3); the pins' edge
+    // stays at the CPU clock's edge.
+    // ce_a waits for a ce_b since the core left reset, so the ce_b registers hold tick A's
+    // results of the clock the ce_a ends.
     wire ce_mid = state_mid;
     wire ce_e = state_start && core_run;            // the pins' edge
     reg  [2:0] ceb_age = 3'd7;          // fabric ticks since the CPU clock's middle (sat 7)
@@ -297,7 +234,7 @@ module v35_top
             ceb_age <= 3'd7;
         else if (state_mid)
             ceb_age <= 3'd1;
-        else if (ceb_age != 3'd7 && !frz)       // ((WO54) stands while frozen)
+        else if (ceb_age != 3'd7 && !frz)       // stands while frozen
             ceb_age <= ceb_age + 3'd1;
         if (!core_reset_n)
             b_seen <= 1'b0;
@@ -317,109 +254,107 @@ module v35_top
 `else
     assign ce_b = core_run && state_start;
 `endif
-    wire ce_tb = ce_a;                  // (the function bench's hook: o_ce)
+    wire ce_tb = ce_a;                  // the function bench's hook: o_ce
 
     // ---------------------------------------------------------------- the nets between stages
-    // bus (S0)
-    wire        b_eu_dlv;               // (step D) an EU cycle's datum delivered now (either half)
-    wire        dlv_fetch, dlv_fetch_nx;    // (step B) a fetched word delivered (the bus unit's)
+    // bus
+    wire        b_eu_dlv;               // an EU cycle's datum delivered now (either half)
+    wire        dlv_fetch, dlv_fetch_nx;    // a fetched word delivered
     wire [15:0] b_done_data;
-    wire [15:0] b_done_nx16;            // (F5t) its next value and load (the loader's tag register)
+    wire [15:0] b_done_nx16;            // its next value and load (the loader's tag register)
     wire        b_done_ld;
-    // (MX5c) tick B: the next values of the facts the sequencer's stall reads (the D nets of
-    // the modules' ce_a registers): the bus unit's, the queue's, the loader's, the datapath's
+    // tick B: the next values of the facts the sequencer's stall reads (the D nets of the
+    // modules' ce_a registers)
     wire        b_done_nx;
     wire [2:0]  q_st_nx;
     wire        q_od_nx, q_dc_nx;
     wire        l_qs_nx;
     wire        e_ordy_nx, e_rqb_nx;
-    // (consol) the pace (the bus unit's): the next word's kind (the sequencer's), the hold back;
-    // the EU's request standing and memory request standing next; the queue's count compares;
-    // the loader's stream facts; the loader's releases (to the queue), HALT's request delay (to
-    // the EU); the sequencer's dispatch bit (the loader's)
+    // the bus unit's pacing inputs and outputs: the next word's kind, the hold; the EU's request
+    // standing and memory request standing next; the queue's occupancy compares; the loader's
+    // stream facts and releases; HALT's request delay; the sequencer's dispatch bit
     v35_wk_t    s_wk_nx;
     wire        b_ph_nx, e_rqv_nx, e_rqm_nx;
-    wire        b_wl_b;                 // (WO49) the bus unit's: the last byte cycle of the EU's write granted now
+    wire        b_wl_b;                 // the last byte cycle of the EU's write granted now
     v35_lvq_t   q_lv;
     v35_lvn_t   q_lv_nx;
     v35_sf_t    l_sf_nx;
     wire        l_hp_b, s_wdisp, s_wdisp_nx;
     wire [2:0]  l_rls;
-    // (A1) the grant (S4) and the EU request port
+    // the grant and the EU request port
     wire        g_fetch;
     wire        req_v, req_width, req_ack, req_done;
     wire [1:0]  req_cyc;
     wire [19:0] req_addr;
     wire [15:0] req_data;
-    // queue (Q1: the simple machine)
+    // queue
     wire [7:0]  qv0, qv1;
-    wire [1:0]  ld_pop;                 // (step C) the pop: 0 to 2 bytes off the queue's head
+    wire [1:0]  ld_pop;                 // 0 to 2 bytes off the queue's head
     wire [19:0] q_fetch_addr;
     wire [2:0]  q_avail, q_stored;
-    wire [15:0] q_ip;                   // (step D) the queue's head byte's offset in PS
-    wire [7:0]  q_h0;                   // (MX5b) the queue's registered head facts
+    wire [15:0] q_ip;                   // the queue's head byte's offset in PS
+    wire [7:0]  q_h0;                   // the queue's registered head facts
     wire        q_hod;
-    wire [QTAG_W-1:0] q_h0t;            // (MX5c) the byte tag the queue stores
+    wire [QTAG_W-1:0] q_h0t;            // the byte tag the queue stores
     wire [2*QTAG_W-1:0] ld_dlv_tag;
     wire        q_fetch_req;
-    // (MX0) the loader: the word register, the popped bytes, the decode
+    // the loader: the word register, the popped bytes, the decode
     wire        q_stall, dcall;
-    wire        ec_reg, ec_call;                // (MX3c) the EAC word's mode facts
+    wire        ec_reg, ec_call;                // the EAC word's mode facts
     wire [UADDR_W-1:0] ec_head;
     wire [UADDR_W-1:0] dent, dret;
     wire [7:0]  ld_opc, ld_modrm, ld_il, ld_ih, ld_dl, ld_dh;
     wire [2:0]  ld_op3, ld_len;
     v35_udec_t  fmt;
     v35_udecm_t dec2;
-    // (MX0) the sequencer
+    // the sequencer
     v35_uword_t word, word_nx;
-    wire [7:0]  ld_opc_nx, ld_modrm_nx;   // (MX5b) tick B: the values loading at ce_a
+    wire [7:0]  ld_opc_nx, ld_modrm_nx;   // tick B: the values loading at ce_a
     v35_udec_t  fmt_nx;
     wire [6:0]  ra_early, rb_early;
     wire        ex, ex_b, halted;
-    wire        w_fa;                // (WO47) the sequencer's access wait, for the EU's datum flag
-    wire        w_dispm;                        // (MX5) the word's derived bits (registers)
-    wire        w_dispm_nx;                     // (MX5c) tick B: the next word's
-    wire        w_erep, w_erep_nx;              // (F5d) e && ea == EA_REP (useq's registered fact; tick B: the next word's)
-    // (step B) the sequencer's take points and acts (v35_useq): the dispatch, a string's take
-    // point, an E word (no boundary; the arms dropped), a FLUSH; STOP's halt word (and executing),
-    // the take's IVEC word, FINT
-    wire        x_disp, x_tki, x_end, x_nb, x_nbi, x_flush, w_stop, x_ivec, x_fint;   // (WO51) x_stop: above (v35_sfr's)
-    wire        x_park;                 // (WO54) the save state's park word executes (v35_useq)
-    wire        pk;                     // (WO54) the save-state request held (v35_intc's), the park's targets
-    // (MX0) the datapath
+    wire        w_fa;                // the sequencer's access wait, for the EU's datum flag
+    wire        w_dispm;                        // the word's derived bits (registers)
+    wire        w_dispm_nx;                     // tick B: the next word's
+    wire        w_erep, w_erep_nx;              // e && ea == EA_REP (registered; tick B: the next word's)
+    // the sequencer's take points and acts: the dispatch, a string's take point, an E word, a
+    // FLUSH; STOP's halt word, the take's IVEC word, FINT
+    wire        x_disp, x_tki, x_end, x_nb, x_nbi, x_flush, w_stop, x_ivec, x_fint;   // x_stop: declared above
+    wire        x_park;                 // the save state's park word executes
+    wire        pk;                     // the save-state request held (v35_intc's)
+    // the datapath
     wire        opr_rdy, rq_busy, c_sgn, c_dtrap;
-    wire        c_xc, c_snz, c_f1, c_dn, q_susp;    // (MX2) the transfer's conditions; prefetch suspended
-    wire [15:0] ld_ip;                  // (MX2) the instruction pointer
-    wire [15:0] ld_ins_ip;              // (F2b) the instruction's start (its first prefix's)
-    wire        psw_md;                 // (work order 29) PSW.MD
-    wire [15:0] q_tq;                   // (work order 29) the queue's table reading of its head bytes
-    wire        psw_brki, poll_p14;     // (F2b) PSW.BRKI; the P14 pin as POLL reads it
-    wire        psw_ie, psw_brk;        // (F3) PSW.IE, PSW.BRK
-    wire        psw_ie_r;               // (WO40) PSW.IE, the register (the scan's restart)
+    wire        c_xc, c_snz, c_f1, c_dn, q_susp;    // the transfer's conditions; prefetch suspended
+    wire [15:0] ld_ip;                  // the instruction pointer
+    wire [15:0] ld_ins_ip;              // the instruction's start (its first prefix's)
+    wire        psw_md;                 // PSW.MD
+    wire [15:0] q_tq;                   // the queue's table reading of its head bytes
+    wire        psw_brki, poll_p14;     // PSW.BRKI; the P14 pin as POLL reads it
+    wire        psw_ie, psw_brk;        // PSW.IE, PSW.BRK
+    wire        psw_ie_r;               // PSW.IE, the register
     wire [4:0]  tk_vec;
-    wire        igo;                    // (F3) an interrupt taken at the dispatch (v35_intc)
-    wire        sgo;                    // (F5e) an interrupt taken at a string's take point
-    wire        tk_bs, tk_int;          // (F3b) the take's kind (bank switch, INT)
-    wire [2:0]  tk_lv;                  // (F3b) the bank-switch take's level
-    wire        req_ia;                 // (F3b) the EU's request is an INT acknowledge
+    wire        igo;                    // an interrupt taken at the dispatch
+    wire        sgo;                    // an interrupt taken at a string's take point
+    wire        tk_bs, tk_int;          // the take's kind (bank switch, INT)
+    wire [2:0]  tk_lv;                  // the bank-switch take's level
+    wire        req_ia;                 // the EU's request is an INT acknowledge
     wire [7:0]  rb_lo;
-    wire [3:0]  sig_lo;                             // (F2a) SIGMA's low four bits (CN_SIG)
+    wire [3:0]  sig_lo;                             // SIGMA's low four bits
     wire [15:0] flush_off;
     wire [19:0] ps_base;
     wire [6:0]  ra_next, rb_next, wa_addr;
     wire        wa_en;
     wire [1:0]  wa_be;
     wire [15:0] wa_data, ra_data, rb_data;
-    // (F1) the on-chip data path: the register RAM's port C read, the internal RAM's write (the
-    // bus unit's registers: landing at the coming ce_b)
+    // the on-chip data path: the register RAM's port C read, the internal RAM's write (the bus
+    // unit's registers: landing at the coming ce_b)
     wire [15:0] oc_rd;
     wire        oc_we;
     wire [6:0]  oc_wa;
     wire [1:0]  oc_be;
     wire [15:0] oc_wd;
 
-    wire        ramen = prc[6];     // (F1) the bus unit's on-chip decision; (WO46) the sequencer's and the EU's early end
+    wire        ramen = prc[6];     // PRC.RAMEN
 
     // ---------------------------------------------------------------- the bus unit
     wire c_a0, c_a19, c_a18_ube, c_mreq_n, c_mstb_n, c_iostb_n, c_read_write, c_refrq_n;
@@ -447,19 +382,16 @@ module v35_top
     );
 
     // ---------------------------------------------------------------- the queue
-    // (S6) the first fetch's address: FFFF0h (PS FFFFh, IP 0); the function bench
-    // (fpga/v35s/v35_core2_tb.sv) sets a test's PS:IP here through `verilator public` hooks
-    // (observability and preload only: the harness build keeps the constants). (Q1) The
-    // queue's prefetch pointer and (step D) its head offset are offsets in PS: in reset they
-    // load tb_reset_ip, the observation block's address counter tb_reset_addr.
+    // The first fetch's address: FFFF0h (PS FFFFh, IP 0). The function bench sets a test's
+    // PS:IP here through `verilator public` hooks (simulation only). The queue's prefetch
+    // pointer and head offset are offsets in PS: in reset they load tb_reset_ip.
 `ifndef SYNTHESIS
     reg [19:0] tb_reset_addr = 20'hFFFF0;
     reg [15:0] tb_reset_ip = 16'h0000;
 `else
     wire [15:0] tb_reset_ip = 16'h0000;
 `endif
-    // (MX2) the suspend: the V20 ROM's SUSP before a transfer's FLUSH (the sequencer's q_susp: the
-    // request line held low from the SUSP word to the FLUSH)
+    // q_susp: the request line held low from a SUSP word to the FLUSH
     v35_queue queue (
         .clk, .reset_n(core_reset_n), .ce_a, .ce_b,
         .fetch_req(q_fetch_req), .fetch_addr(q_fetch_addr),
@@ -491,7 +423,7 @@ module v35_top
     );
 
     // ---------------------------------------------------------------- the microsequencer
-    wire h_wake;                        // HALT's release ((F4d) STOP's: v35_intc)
+    wire h_wake;                        // HALT's release (and STOP's)
     v35_useq useq (
         .clk, .reset_n(core_reset_n), .ce_a, .ce_b,
         .q_stall, .dent, .dcall, .dret, .dec2, .ec_reg, .ec_call, .ec_head, .len(ld_len), .il(ld_il), .fmt_w(fmt.w),
@@ -524,10 +456,10 @@ module v35_top
         .oc_we, .oc_wa, .oc_be, .oc_wd, .ss_shn, .ss_ci(ci_eu), .ss_co(co_eu)
     );
 
-    // ---------------------------------------------------------------- (F3) the interrupt controller
-    // (step B) with the take (NMI, the maskable offer, a macro service, DMA, the single step; the
-    // prefix and arming holds) and STOP: the sequencer's take points in, the take and HALT's
-    // release out, the take's parameters to the EU, the DMA take to v35_dma
+    // ---------------------------------------------------------------- the interrupt controller
+    // The take (NMI, the maskable offer, a macro service, DMA, the single step) and STOP: the
+    // sequencer's take points in, the take and HALT's release out, the take's parameters to the
+    // EU, the DMA take to v35_dma
     v35_intc intc (
         .clk, .reset_n(core_reset_n), .ce_a, .ce_b, .nmi, .intp_n, .intm, .ic_b,
         .wr(sfr_wr), .ic_we, .ic_wd,
@@ -540,8 +472,8 @@ module v35_top
         .ic_if, .ispr, .tk_vec, .st_nm
     );
 
-    // ---------------------------------------------------------------- (WO54) save state: the freeze
-    // (WO55) the shift path and the state port
+    // ---------------------------------------------------------------- save state: the freeze,
+    // the shift path and the state port
     v35_ss ss (
         .clk, .reset_n(core_reset_n), .ce_a, .ss_req, .x_park, .frz, .ss_parked,
         .ss_addr, .ss_din, .ss_we, .ss_rd, .ss_dout, .ss_valid,
@@ -591,18 +523,15 @@ module v35_top
     end
 
 `ifndef SYNTHESIS
-    // (consol) `+v35_chk`: the queue's count (`ob`, its own register: the bytes fetched and not
-    // released, this clock's delivery not counted) against round 6's parts, the queue's stored
-    // bytes and the loader's bytes taken out and not released (`oadj_ref`, the loader's
-    // simulation reference), at every ce_a
+    // `+v35_chk`: the queue's occupancy (`ob`) against the queue's stored bytes plus the loader's
+    // bytes taken out and not released (`oadj_ref`, the loader's reference), at every ce_a
     /* verilator lint_off BLKSEQ */
     reg chk_ob = 1'b0;
     integer chk_obn = 0;
     initial chk_ob = $test$plusargs("v35_chk");
-    // (WO55) the checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
-    // clocks out of reset: the registers hold, and the scramble proof sets some off their sources on
-    // purpose) and for the first 24 CPU clocks after it (to the exit's FLUSH, which rewrites the
-    // front end's registers: the class file's DERIVED exit / flush)
+    // The checks stand down while the save state holds the core frozen (no ce_a for 64 fabric
+    // clocks out of reset) and for the first 24 CPU clocks after it, until the exit's flush
+    // rewrites the front end's registers.
     reg [6:0] chk_age = 7'd0;
     reg [4:0] chk_rs = 5'd31;
     always @(posedge clk) begin
@@ -621,11 +550,9 @@ module v35_top
                 $display("v35 chk: top: the queue's count differs from the window and the loader's part at %0t", $time);
         end
     end
-    // (work order 29) `+v35_chk`: at every staging load (ce_a), the byte loaded into the staging
-    // register against the book's rule: the head byte itself in normal mode (MD 1), the
-    // translation table's entry for it in secure mode (MD 0), the table read here from the
-    // queue's memory directly. MD is the EU's ce_a register: as it stood when the loader's twin
-    // flops took the byte (tick A of this clock)
+    // `+v35_chk`: at every staging load, the byte loaded into the staging register against the
+    // rule: the head byte itself in normal mode (MD 1), the translation table's entry for it in
+    // secure mode (MD 0). MD is the EU's ce_a register, as it stood when the loader took the byte
     integer chk_ttn = 0;
     wire [7:0] chk_raw = (loader.opop_b || loader.mpop_b) ? loader.sb1_b : loader.sb0_b;
     always @(posedge clk) begin
@@ -639,12 +566,9 @@ module v35_top
     end
     final if (chk_ob && chk_ttn != 0)
         $display("v35 chk: top: %0d staging loads off the translation rule", chk_ttn);
-    // (WO31) `+v35_chk`: the on-chip store's hold of E is gone, so every on-chip store must land
-    // before the instruction after it reads anything: at the ce_a ending the clock the dispatch
-    // executes (the next routine's first word reads the register RAM from this ce_a on: the
-    // early read, then its ce_b read; the segment flops from this ce_a), no store captured or
-    // granted to an on-chip target may still be waiting to land (the internal RAM's write lands
-    // at the ce_b after the landing ce_a, the SFR page's at it)
+    // `+v35_chk`: every on-chip store must land before the instruction after it reads anything:
+    // at the ce_a ending the clock the dispatch executes, no store captured or granted to an
+    // on-chip target may still be waiting to land
     integer chk_oln = 0;
     always @(posedge clk) begin
         if (chk_obk && core_reset_n && ce_a && x_disp
@@ -656,11 +580,10 @@ module v35_top
     end
     final if (chk_ob && chk_oln != 0)
         $display("v35 chk: top: %0d dispatches before an on-chip store landed", chk_oln);
-    // (work order 54) `+v35_chk`: at every freeze (the first fabric clock of `frz`) the bus is at
-    // rest (DESIGN-SS.md 3.3): no cycle running or granted, no pair's second half, no datum due, no
-    // on-chip store or read open (the bus unit); no fetch in flight, none to discard, no flush wait
-    // (the queue); the EU's request slot free, no unarmed write, no reservation; prefetch suspended
-    // and the bus unit's pend 0
+    // `+v35_chk`: at every freeze (the first fabric clock of `frz`) the bus is at rest: no cycle
+    // running or granted, no pair's second half, no datum due, no on-chip store or read open; no
+    // fetch in flight, none to discard, no flush wait; the EU's request slot free, no unarmed
+    // write, no reservation; prefetch suspended and the bus unit's pend 0
     reg chk_fq = 1'b0;
     integer chk_ssn = 0;
     always @(posedge clk) begin
@@ -679,17 +602,13 @@ module v35_top
     /* verilator lint_on BLKSEQ */
 
     // ---------------------------------------------------------------- observation (simulation)
-    // The trace's and the function bench's views (fpga/v35s/v35_core2_tb.sv reads dut.start,
-    // dut.start_trap, dut.ir_addr_c), read from the modules' own nets: no module port carries
-    // them. `start`: a routine's entry word executes (the sequencer's); `start_trap`: and its
-    // instruction has no routine (the opcode, or the ModR/M / 0F head's second-level cell);
+    // The trace's and the function bench's views, read from the modules' own nets. `start`: a
+    // routine's entry word executes; `start_trap`: and its instruction has no routine;
     // `ir_addr_c`: the linear address of the opcode the E word popped, counted as the loader
-    // pops (the next queue byte's address `o_pc`, the staged opcode's `o_sa`, a flush's target
-    // {PS, 0} + SIGMA registered at ce_b)
-    // (qprobe round 12) a REP prefix is its own routine (rep_p) whose E word pops the string
-    // opcode: the instruction's start is the prefix's (its routine's entry, at the prefix's
-    // address), not the string routine's entry after it (`rp_e`: rep_p's E executed, the next
-    // start not counted), as before the prefix had its routine
+    // pops (`o_pc` the next queue byte's address, `o_sa` the staged opcode's, a flush's target
+    // {PS, 0} + SIGMA registered at ce_b).
+    // A REP prefix is its own routine whose E word pops the string opcode: the instruction's
+    // start is the prefix's, so the string routine's entry after it is not counted (`rp_e`).
     reg         rp_e = 1'b0;
     always @(posedge clk) begin
         if (!reset_n)
@@ -702,7 +621,7 @@ module v35_top
         end
     end
     wire        start = useq.start && !rp_e;
-    wire        t_flush = x_flush;      // (the function bench's o_flush)
+    wire        t_flush = x_flush;      // the function bench's o_flush
     wire        start_trap = loader.df.trap || (word.seq == SQ_DISPM && dec2.trap);
     reg  [19:0] o_pc = 20'hFFFF0, o_sa = 20'd0, ir_addr_c = 20'd0, o_flin = 20'd0;
     wire [19:0] o_pc_pop = o_pc + ((loader.opop_b || loader.mpop_b) ? 20'd1 : 20'd0);
@@ -724,7 +643,7 @@ module v35_top
                 ir_addr_c <= o_sa;
         end
     end
-    // (the function bench's hooks, read from outside: the divide error's strobe too)
+    // the function bench's hooks, read from outside
     wire        unused_obs = &{1'b0, start, start_trap, ir_addr_c, eu.trap_o, t_flush};
 `ifdef V35S_CORE_V35
     // the bus unit's: a fetch's last clock (the trace's B with the line), an EU cycle issued
@@ -743,7 +662,7 @@ module v35_top
                                            : (word.bus == BQ_MEMW || word.bus == BQ_MEMWD) ? K_WRITE
                                            : (word.bus == BQ_IOR || word.bus == BQ_INTA) ? K_IO_READ
                                            : K_IO_WRITE),
-        .issue(g_eu), .b2b(fetch_last && q_fetch_req), .abort(1'b0),     // (step D: no aborted cycle)
+        .issue(g_eu), .b2b(fetch_last && q_fetch_req), .abort(1'b0),     // no aborted cycle
         .room(5'sd6 - 5'({2'd0, q_avail} - {3'd0, ld_pop}) - (q_infl_c ? 5'sd2 : 5'sd0)),
         .flag(q_fetch_req), .why(useq.st_r.why), .upc(useq.upc)
     );
