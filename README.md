@@ -58,3 +58,16 @@ Check the installation with `sh scripts/konnect.sh --version` and
 `sh scripts/konnect.sh status`. For live PCB operations, open the intended PCB in
 KiCad and enable its IPC API. Explicitly select the intended project when using
 Konnect because this repository contains three boards.
+
+## License
+
+Copyright (C) 2026 Martin Donlon
+
+This project is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3, as published by
+the Free Software Foundation (SPDX: `AGPL-3.0-only`). It is distributed without
+any warranty; see [LICENSE](LICENSE) for the full text.
+
+Third-party material kept in this repository for reference, such as the vendor
+datasheets under `hardware/*/datasheets`, remains the property of its owners
+and is not covered by this license.
